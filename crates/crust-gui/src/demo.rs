@@ -25,6 +25,22 @@ pub const NAME_ADDR: usize = 0x0000_01F4_A3C0_2AA0;
 /// Copie de la vie sur la pile (un deuxième candidat, comme dans un vrai programme).
 pub const HEALTH_COPY_ADDR: usize = 0x0000_00A1_B5EF_C2A8;
 
+// Chaîne de pointeurs, comme dans le vrai test-target :
+// `test-target.exe+0x22A40` (pointeur global) → Game → Player → vie.
+/// Base du faux `test-target.exe`.
+pub const EXE_BASE: usize = 0x7FF6_1A2B_0000;
+/// Décalage du pointeur global `GAME` dans `test-target.exe` (section `.data`).
+pub const GAME_STATIC_OFFSET: usize = 0x22A40;
+/// L'objet `Game` sur le tas (`player` à +0).
+pub const GAME_ADDR: usize = 0x0000_01F4_A3C0_1E00;
+/// L'objet `Player` sur le tas (`vie` à +0x18, `vitesse` à +0x20, `or` à +0x28).
+pub const PLAYER_ADDR: usize = 0x0000_01F4_A3C0_2400;
+/// Une variable de `ucrtbase.dll` qui pointe aussi vers le joueur (fausse piste réaliste).
+pub const UCRT_STATIC: usize = 0x7FFC_87F1_0000 + 0xCD5F8;
+/// Après le « redémarrage » simulé : nouveau joueur et nouvelle vie.
+pub const PLAYER2_ADDR: usize = 0x0000_01F4_A3C0_6000;
+pub const HEALTH2_ADDR: usize = 0x0000_01F4_A3C0_7A40;
+
 const PAGE_RO: u32 = 0x02;
 const PAGE_RW: u32 = 0x04;
 const PAGE_WC: u32 = 0x08;
@@ -381,6 +397,21 @@ impl DemoMemory {
         for (i, b) in b"Hero".iter().enumerate() {
             w.insert(NAME_ADDR + i, *b);
         }
+        for (addr, ptr) in [
+            (EXE_BASE + GAME_STATIC_OFFSET, GAME_ADDR),
+            (GAME_ADDR, PLAYER_ADDR),
+            (PLAYER_ADDR, NAME_ADDR),
+            (PLAYER_ADDR + 0x8, 4),
+            (PLAYER_ADDR + 0x10, 4),
+            (PLAYER_ADDR + 0x18, HEALTH_ADDR),
+            (PLAYER_ADDR + 0x20, SPEED_ADDR),
+            (PLAYER_ADDR + 0x28, GOLD_ADDR),
+            (UCRT_STATIC, PLAYER_ADDR),
+        ] {
+            for (i, b) in (ptr as u64).to_le_bytes().into_iter().enumerate() {
+                w.insert(addr + i, b);
+            }
+        }
         drop(w);
         m
     }
@@ -455,6 +486,18 @@ impl ProcessMemory for DemoMemory {
         }
         Ok(())
     }
+}
+
+/// « Redémarre » le faux jeu : le joueur et sa vie changent de place sur le tas (le pointeur
+/// global, lui, reste au même décalage du module). L'ancienne vie est effacée.
+pub fn simulate_restart(mem: &dyn ProcessMemory) -> Result<()> {
+    let ptr = |a: usize| (a as u64).to_le_bytes();
+    mem.write(PLAYER2_ADDR + 0x18, &ptr(HEALTH2_ADDR))?;
+    mem.write(HEALTH2_ADDR, &100i32.to_le_bytes())?;
+    mem.write(GAME_ADDR, &ptr(PLAYER2_ADDR))?;
+    mem.write(PLAYER_ADDR + 0x18, &ptr(0))?;
+    mem.write(HEALTH_ADDR, &0i32.to_le_bytes())?;
+    Ok(())
 }
 
 #[cfg(test)]

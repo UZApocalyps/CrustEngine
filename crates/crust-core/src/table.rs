@@ -1,6 +1,8 @@
-//! Liste des adresses gardées, sauvegarde JSON, adresses `module+offset`.
+//! Liste des adresses gardées, sauvegarde JSON, adresses `module+offset` et pointeurs.
 
+use crate::freeze::FreezeTarget;
 use crate::platform::ProcessMemory;
+use crate::pointer::{BoundPointer, PointerPath};
 use crate::process::ModuleInfo;
 use crate::scan::ScanEntry;
 use crate::value::{parse_address, ScanType, ValueType};
@@ -11,7 +13,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableEntry {
     pub description: String,
-    /// Adresse absolue courante.
+    /// Adresse absolue courante. Pour un pointeur : dernière adresse résolue connue (indicative,
+    /// 0 si jamais résolue) ; la vraie adresse est recalculée à chaque accès (`location`).
     pub address: usize,
     /// Type (jamais `AllInts`).
     pub ty: ScanType,
@@ -20,6 +23,9 @@ pub struct TableEntry {
     pub frozen: bool,
     /// Valeur de gel telle que saisie.
     pub frozen_value: Option<String>,
+    /// Si présent, l'entrée est un pointeur : l'adresse suit la chaîne à chaque lecture,
+    /// écriture et gel.
+    pub pointer: Option<BoundPointer>,
 }
 
 impl TableEntry {
@@ -32,6 +38,7 @@ impl TableEntry {
             size: ty.size(),
             frozen: false,
             frozen_value: None,
+            pointer: None,
         }
     }
 
@@ -44,12 +51,42 @@ impl TableEntry {
             size: entry.value.len(),
             frozen: false,
             frozen_value: None,
+            pointer: None,
+        }
+    }
+
+    /// Entrée pointeur (la valeur est au bout de la chaîne).
+    pub fn pointer(description: &str, pointer: BoundPointer, ty: ScanType, size: usize) -> Self {
+        Self {
+            description: description.to_string(),
+            address: 0,
+            ty,
+            size,
+            frozen: false,
+            frozen_value: None,
+            pointer: Some(pointer),
+        }
+    }
+
+    /// Adresse actuelle de la valeur (résout la chaîne pour un pointeur).
+    pub fn location(&self, mem: &dyn ProcessMemory) -> Result<usize> {
+        match &self.pointer {
+            Some(p) => p.address(mem),
+            None => Ok(self.address),
+        }
+    }
+
+    /// Ce que le gel doit réécrire : une adresse fixe ou un pointeur résolu à chaque tour.
+    pub fn freeze_target(&self) -> FreezeTarget {
+        match &self.pointer {
+            Some(p) => FreezeTarget::Pointer(p.clone()),
+            None => FreezeTarget::Address(self.address),
         }
     }
 
     /// Lit la valeur actuelle (`size` octets).
     pub fn read(&self, mem: &dyn ProcessMemory) -> Result<Vec<u8>> {
-        crate::process::read_bytes(mem, self.address, self.size)
+        crate::process::read_bytes(mem, self.location(mem)?, self.size)
     }
 
     /// Met en forme des octets lus selon le type de l'entrée.
@@ -73,7 +110,7 @@ impl TableEntry {
     /// Analyse la saisie et l'écrit ; renvoie les octets écrits.
     pub fn write_input(&self, mem: &dyn ProcessMemory, input: &str) -> Result<Vec<u8>> {
         let bytes = self.encode(input)?;
-        mem.write(self.address, &bytes)?;
+        mem.write(self.location(mem)?, &bytes)?;
         Ok(bytes)
     }
 }
@@ -109,6 +146,9 @@ struct FileEntry {
     frozen: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     frozen_value: Option<String>,
+    /// Chemin de pointeurs (`"jeu.exe"+0x10 -> +0x8`) ; absent pour une adresse simple.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pointer: Option<PointerPath>,
 }
 
 /// Module contenant l'adresse, avec le décalage.
@@ -181,6 +221,7 @@ impl AddressTable {
                     size: e.ty.is_text().then_some(e.size),
                     frozen: e.frozen,
                     frozen_value: e.frozen_value.clone(),
+                    pointer: e.pointer.as_ref().map(|p| p.path.clone()),
                 })
                 .collect(),
         };
@@ -188,8 +229,17 @@ impl AddressTable {
     }
 
     /// Charge depuis du JSON ; les entrées dont le module est introuvable sont
-    /// ignorées et signalées dans `warnings`.
+    /// ignorées et signalées dans `warnings`. Pointeurs lus en 64 bits (voir `from_json_with`).
     pub fn from_json(json: &str, modules: &[ModuleInfo]) -> Result<LoadReport> {
+        Self::from_json_with(json, modules, 8)
+    }
+
+    /// Comme `from_json`, avec la taille des pointeurs du processus (4 en 32 bits).
+    pub fn from_json_with(
+        json: &str,
+        modules: &[ModuleInfo],
+        pointer_size: usize,
+    ) -> Result<LoadReport> {
         let file: FileFormat =
             serde_json::from_str(json).map_err(|e| Error::InvalidFile(e.to_string()))?;
         if file.version != 1 {
@@ -211,14 +261,19 @@ impl AddressTable {
                     Error::InvalidFile(format!("taille manquante : {}", e.address))
                 })?,
             };
-            match parse_module_address(&e.address, modules) {
-                Ok(address) => table.add(TableEntry {
+            let located = match &e.pointer {
+                Some(path) => path.bind(modules, pointer_size).map(|p| (0, Some(p))),
+                None => parse_module_address(&e.address, modules).map(|a| (a, None)),
+            };
+            match located {
+                Ok((address, pointer)) => table.add(TableEntry {
                     description: e.description,
                     address,
                     ty,
                     size,
                     frozen: e.frozen,
                     frozen_value: e.frozen_value,
+                    pointer,
                 }),
                 Err(err) => warnings.push(format!("« {} » ignorée : {err}", e.description)),
             }
@@ -233,6 +288,14 @@ impl AddressTable {
 
     pub fn load(path: &std::path::Path, modules: &[ModuleInfo]) -> Result<LoadReport> {
         Self::from_json(&std::fs::read_to_string(path)?, modules)
+    }
+
+    pub fn load_with(
+        path: &std::path::Path,
+        modules: &[ModuleInfo],
+        pointer_size: usize,
+    ) -> Result<LoadReport> {
+        Self::from_json_with(&std::fs::read_to_string(path)?, modules, pointer_size)
     }
 }
 
@@ -321,6 +384,7 @@ mod tests {
             size: 8,
             frozen: false,
             frozen_value: None,
+            pointer: None,
         });
         let json = t.to_json(&mods).unwrap();
         assert!(json.contains("game.exe+0x20"));
@@ -353,6 +417,76 @@ mod tests {
             &mods
         )
         .is_err());
+    }
+
+    #[test]
+    fn pointer_entries_follow_the_chain_and_survive_json() {
+        use crate::mock::MockMemory;
+        use crate::platform::RegionKind;
+        let world = |module: usize, heap: usize| {
+            let mem = MockMemory::from_regions(vec![
+                (module, vec![0; 0x1000], 0x04, RegionKind::Image),
+                (heap, vec![0; 0x1000], 0x04, RegionKind::Private),
+            ]);
+            mem.poke(module + 0x20, &((heap + 0x100) as u64).to_le_bytes())
+                .unwrap();
+            mem.poke(heap + 0x108, &((heap + 0x800) as u64).to_le_bytes())
+                .unwrap();
+            mem.poke(heap + 0x800, &77i32.to_le_bytes()).unwrap();
+            mem
+        };
+        let mods = modules();
+        let mem = world(0x40_0000, 0x10_0000);
+        let path = PointerPath::parse("\"game.exe\"+0x20 -> +0x8 -> +0x0").unwrap();
+        let e = TableEntry::pointer(
+            "Vie",
+            path.bind(&mods, 8).unwrap(),
+            ScanType::Num(ValueType::I32),
+            4,
+        );
+        assert_eq!(e.location(&mem).unwrap(), 0x10_0800);
+        assert_eq!(e.format(&e.read(&mem).unwrap()), "77");
+        e.write_input(&mem, "99").unwrap();
+        assert_eq!(mem.peek(0x10_0800, 4).unwrap(), 99i32.to_le_bytes());
+        assert!(matches!(e.freeze_target(), FreezeTarget::Pointer(_)));
+        // L'objet change de place : la même entrée suit.
+        mem.poke(0x10_0108, &0x10_0900u64.to_le_bytes()).unwrap();
+        assert_eq!(e.location(&mem).unwrap(), 0x10_0900);
+        // JSON : le chemin est enregistré, puis relu après « redémarrage » (module déplacé).
+        let mut t = AddressTable::new();
+        t.add(e);
+        t.add(TableEntry::numeric("Simple", 0x40_0010, ValueType::I32));
+        let json = t.to_json(&mods).unwrap();
+        assert!(json.contains("\"pointer\""), "{json}");
+        let mut moved = modules();
+        moved[0].base = 0x50_0000;
+        let mem2 = world(0x50_0000, 0x20_0000);
+        let r = AddressTable::from_json(&json, &moved).unwrap();
+        assert!(r.warnings.is_empty());
+        let p = &r.table.entries[0];
+        assert_eq!(p.pointer.as_ref().map(|b| b.base), Some(0x50_0020));
+        assert_eq!(p.format(&p.read(&mem2).unwrap()), "77");
+        assert!(r.table.entries[1].pointer.is_none());
+        // Module du pointeur absent : avertissement ; 32 bits : taille transmise.
+        assert_eq!(
+            AddressTable::from_json(&json, &[]).unwrap().warnings.len(),
+            2
+        );
+        let r32 = AddressTable::from_json_with(&json, &moved, 4).unwrap();
+        assert_eq!(
+            r32.table.entries[0]
+                .pointer
+                .as_ref()
+                .map(|b| b.pointer_size),
+            Some(4)
+        );
+        // Ancienne table (sans champ « pointer ») : toujours lisible.
+        let old = r#"{"version":1,"entries":[{"description":"x","address":"game.exe+0x10","type":"i32"}]}"#;
+        assert!(
+            AddressTable::from_json(old, &mods).unwrap().table.entries[0]
+                .pointer
+                .is_none()
+        );
     }
 
     #[test]

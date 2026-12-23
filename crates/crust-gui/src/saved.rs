@@ -21,6 +21,16 @@ pub struct SavedRow {
     pub entry: TableEntry,
     pub value: LiveText,
     pub flash: Live<f32>,
+    /// Pour un pointeur : l'adresse résolue en direct (« 0x1F4… » ou « chaîne rompue »).
+    pub resolved: LiveText,
+}
+
+/// Libellé court d'une entrée : chemin pour un pointeur, `module+offset` sinon.
+pub fn entry_label(e: &TableEntry, modules: &[crust_core::process::ModuleInfo]) -> String {
+    match &e.pointer {
+        Some(p) => p.path.short(),
+        None => format_address(e.address, modules),
+    }
 }
 
 /// Le champ en cours de modification.
@@ -38,9 +48,11 @@ pub struct Editing {
 
 /// Ce que lit le thread de rafraîchissement.
 struct WatchItem {
+    id: u64,
     entry: TableEntry,
     value: LiveText,
     flash: Live<f32>,
+    resolved: LiveText,
 }
 
 struct Watcher {
@@ -113,9 +125,11 @@ impl Saved {
             .rows
             .iter()
             .map(|r| WatchItem {
+                id: r.id,
                 entry: r.entry.clone(),
                 value: r.value.clone(),
                 flash: r.flash.clone(),
+                resolved: r.resolved.clone(),
             })
             .collect();
     }
@@ -128,6 +142,7 @@ impl Saved {
             entry,
             value: LiveText::new("—"),
             flash: Live::new(0.0),
+            resolved: LiveText::new(""),
         });
         id
     }
@@ -140,28 +155,25 @@ fn start_watcher(target: Target, items: Arc<Mutex<Vec<WatchItem>>>) -> Option<Wa
     std::thread::Builder::new()
         .name("crust-saved".into())
         .spawn(move || {
-            let mut last: Vec<(usize, String)> = Vec::new();
+            let mut last: Vec<(u64, String)> = Vec::new();
             while !flag.load(Ordering::Relaxed) {
-                let reads: Vec<(usize, String, LiveText, Live<f32>)> = {
+                let reads: Vec<(u64, String, LiveText, Live<f32>)> = {
                     let items = items.lock().unwrap_or_else(|e| e.into_inner());
                     items
                         .iter()
                         .map(|it| {
-                            let text = match it.entry.read(target.memory()) {
-                                Ok(b) => it.entry.format(&b),
-                                Err(_) => "illisible".into(),
-                            };
-                            (it.entry.address, text, it.value.clone(), it.flash.clone())
+                            let text = read_text(&target, &it.entry, &it.resolved);
+                            (it.id, text, it.value.clone(), it.flash.clone())
                         })
                         .collect()
                 };
                 let mut now = Vec::with_capacity(reads.len());
-                for (addr, text, value, flash) in reads {
-                    if last.iter().any(|(a, t)| *a == addr && *t != text) {
+                for (id, text, value, flash) in reads {
+                    if last.iter().any(|(a, t)| *a == id && *t != text) {
                         flash.pulse(1.0, 0.0, crate::watch::FLASH_HOLD);
                     }
                     value.set(text.as_str());
-                    now.push((addr, text));
+                    now.push((id, text));
                 }
                 last = now;
                 std::thread::sleep(crate::watch::PERIOD);
@@ -169,6 +181,26 @@ fn start_watcher(target: Target, items: Arc<Mutex<Vec<WatchItem>>>) -> Option<Wa
         })
         .ok()
         .map(|_| Watcher { stop })
+}
+
+/// Lit une entrée (en résolvant le pointeur) ; publie l'adresse résolue d'un pointeur.
+fn read_text(target: &Target, entry: &TableEntry, resolved: &LiveText) -> String {
+    let mem = target.memory();
+    if entry.pointer.is_some() {
+        match entry.location(mem) {
+            Ok(a) => {
+                resolved.set(format!("0x{a:X}"));
+            }
+            Err(_) => {
+                resolved.set("chaîne rompue");
+                return "—".into();
+            }
+        }
+    }
+    match entry.read(mem) {
+        Ok(b) => entry.format(&b),
+        Err(_) => "illisible".into(),
+    }
 }
 
 fn capitalize(s: &str) -> String {
@@ -205,12 +237,9 @@ impl App {
             return;
         };
         let addr = format_address(e.address, &self.modules.all);
-        if let Some(r) = self
-            .saved
-            .rows
-            .iter()
-            .find(|r| r.entry.address == e.address && r.entry.ty == e.ty)
-        {
+        if let Some(r) = self.saved.rows.iter().find(|r| {
+            r.entry.pointer.is_none() && r.entry.address == e.address && r.entry.ty == e.ty
+        }) {
             let id = r.id.to_string();
             self.saved.table.reveal(id, tx);
             self.status = format!("{addr} est déjà dans les adresses gardées");
@@ -232,10 +261,8 @@ impl App {
             return;
         };
         for r in &self.saved.rows {
-            let text = match r.entry.read(t.memory()) {
-                Ok(b) => r.entry.format(&b),
-                Err(_) => "illisible".into(),
-            };
+            let text = read_text(t, &r.entry, &r.resolved);
+            r.resolved.set_instant(r.resolved.get().to_string());
             r.value.set_instant(text);
         }
     }
@@ -264,22 +291,19 @@ impl App {
         };
         if entry.frozen {
             if let Some(f) = &self.saved.freezer {
-                f.unfreeze(entry.address);
+                f.unfreeze_at(&entry.freeze_target());
             }
             if let Some(r) = self.saved.row_mut(id) {
                 r.entry.frozen = false;
                 r.entry.frozen_value = None;
             }
-            self.status = format!(
-                "Dégelée : {}",
-                format_address(entry.address, &self.modules.all)
-            );
+            self.status = format!("Dégelée : {}", entry_label(&entry, &self.modules.all));
         } else {
             match entry.read(target.memory()) {
                 Ok(bytes) => {
                     let text = entry.format(&bytes);
                     if let Some(f) = &self.saved.freezer {
-                        f.freeze(entry.address, bytes);
+                        f.freeze_at(entry.freeze_target(), bytes);
                     }
                     if let Some(r) = self.saved.row_mut(id) {
                         r.entry.frozen = true;
@@ -287,7 +311,7 @@ impl App {
                     }
                     self.status = format!(
                         "Gelée à {text} : {}",
-                        format_address(entry.address, &self.modules.all)
+                        entry_label(&entry, &self.modules.all)
                     );
                 }
                 Err(e) => self.notify(
@@ -309,7 +333,7 @@ impl App {
         let row = self.saved.rows.remove(pos);
         if row.entry.frozen {
             if let Some(f) = &self.saved.freezer {
-                f.unfreeze(row.entry.address);
+                f.unfreeze_at(&row.entry.freeze_target());
             }
         }
         if self.saved.editing.as_ref().is_some_and(|e| e.id == id) {
@@ -388,7 +412,7 @@ impl App {
                         let shown = entry.format(&bytes);
                         if entry.frozen {
                             if let Some(f) = &self.saved.freezer {
-                                f.freeze(entry.address, bytes);
+                                f.freeze_at(entry.freeze_target(), bytes);
                             }
                         }
                         if let Some(r) = self.saved.row_mut(ed.id) {
@@ -397,10 +421,8 @@ impl App {
                             }
                             r.value.set(shown.as_str());
                         }
-                        self.status = format!(
-                            "{} ← {shown}",
-                            format_address(entry.address, &self.modules.all)
-                        );
+                        self.status =
+                            format!("{} ← {shown}", entry_label(&entry, &self.modules.all));
                     }
                     Err(e) => {
                         self.notify(
@@ -499,7 +521,11 @@ impl App {
     /// Remplace la liste par le contenu du fichier ; les entrées gelées sont regelées à leur
     /// valeur enregistrée. Les entrées ignorées sont signalées dans une notification.
     pub fn load_table(&mut self, path: &Path, tx: &mut Tx) {
-        let report = match AddressTable::load(path, &self.modules.all) {
+        let ps = self
+            .target
+            .as_ref()
+            .map_or(8, |t| crust_core::pointer::pointer_size(t.arch()));
+        let report = match AddressTable::load_with(path, &self.modules.all, ps) {
             Ok(r) => r,
             Err(e) => {
                 self.notify(
@@ -528,7 +554,7 @@ impl App {
             let value = entry.frozen_value.clone().unwrap_or_default();
             match (entry.encode(&value), &self.saved.freezer) {
                 (Ok(bytes), Some(f)) => {
-                    f.freeze(entry.address, bytes);
+                    f.freeze_at(entry.freeze_target(), bytes);
                     if let Some(r) = self.saved.row_mut(id) {
                         r.entry.frozen = true;
                     }

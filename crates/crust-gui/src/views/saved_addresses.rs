@@ -288,10 +288,10 @@ fn table(s: &App, t: &Theme, k: &Kit) -> El {
     .column(TableColumn::new("freeze", "Gel").width(64.0))
     .column(
         TableColumn::new("description", "Description")
-            .flex(1.2)
-            .min(180.0),
+            .flex(0.8)
+            .min(160.0),
     )
-    .column(TableColumn::new("address", "Adresse").flex(1.2).min(210.0))
+    .column(TableColumn::new("address", "Adresse").flex(2.0).min(260.0))
     .column(TableColumn::new("type", "Type").width(80.0))
     .column(TableColumn::new("value", "Valeur").flex(1.0).min(170.0))
     .cell(move |s: &App, i, col| {
@@ -328,12 +328,16 @@ fn table(s: &App, t: &Theme, k: &Kit) -> El {
                 )
                 .label(r.entry.description.clone()),
             },
-            "address" => Cell::el(results_table::address_el(
-                &tt,
-                r.entry.address,
-                &s.modules.all,
-            ))
-            .label(format!("{:#x}", r.entry.address)),
+            "address" => match &r.entry.pointer {
+                Some(p) => Cell::el(pointer_address(&tt, id, &p.path.short(), &r.resolved))
+                    .label(p.path.to_string()),
+                None => Cell::el(results_table::address_el(
+                    &tt,
+                    r.entry.address,
+                    &s.modules.all,
+                ))
+                .label(format!("{:#x}", r.entry.address)),
+            },
             "type" => Cell::text(r.entry.ty.name()).mono().muted(),
             _ => match editing {
                 Some(EditField::Value) => Cell::el(
@@ -374,6 +378,37 @@ fn table(s: &App, t: &Theme, k: &Kit) -> El {
     .build(s, k)
     .grow(1.0)
     .min_h(0.0)
+}
+
+/// Adresse d'un pointeur : icône, chemin (`test-target.exe+0x1A2B → 10 → 8`) et adresse
+/// résolue en direct.
+fn pointer_address(t: &Theme, id: u64, path: &str, resolved: &rune::LiveText) -> El {
+    row()
+        .key(format!("saved-ptr-{id}"))
+        .grow(1.0)
+        .min_w(0.0)
+        .gap(6.0)
+        .items_center()
+        .help(format!("Pointeur : {path}"))
+        .child(icon(&crate::views::pointers::POINTER_ICON, 12.0).color(t.accent))
+        .child(
+            text(path.to_string())
+                .font(type_::mono(12.5))
+                .color(t.address)
+                .truncate()
+                .min_w(0.0)
+                .shrink(),
+        )
+        .child(
+            text("")
+                .key(format!("saved-ptr-addr-{id}"))
+                .w(104.0)
+                .h(16.0)
+                .font(type_::mono(11.0))
+                .color(t.faint)
+                .truncate()
+                .live_text(resolved),
+        )
 }
 
 /// Raccourcis du panneau (Espace, Suppr, F2) quand il a la main. Renvoie `true` si consommée.

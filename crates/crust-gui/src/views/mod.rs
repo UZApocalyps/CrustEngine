@@ -3,6 +3,7 @@
 pub mod memory;
 pub mod memory_rw;
 pub mod modules;
+pub mod pointers;
 pub mod process_picker;
 pub mod regions;
 pub mod saved_addresses;

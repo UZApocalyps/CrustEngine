@@ -29,15 +29,17 @@ pub enum Nav {
     Regions,
     Memory,
     Hex,
+    Pointers,
 }
 
 impl Nav {
-    pub const ALL: [Nav; 5] = [
+    pub const ALL: [Nav; 6] = [
         Nav::Scanner,
         Nav::Modules,
         Nav::Regions,
         Nav::Memory,
         Nav::Hex,
+        Nav::Pointers,
     ];
 
     pub fn label(self) -> &'static str {
@@ -47,6 +49,7 @@ impl Nav {
             Nav::Regions => "Régions",
             Nav::Memory => "Lire / écrire",
             Nav::Hex => "Mémoire",
+            Nav::Pointers => "Pointeurs",
         }
     }
 
@@ -57,6 +60,7 @@ impl Nav {
             Nav::Regions => "nav-regions",
             Nav::Memory => "nav-memory",
             Nav::Hex => "nav-hex",
+            Nav::Pointers => "nav-pointers",
         }
     }
 }
@@ -113,6 +117,8 @@ pub enum Msg {
         elapsed: Duration,
         label: String,
     },
+    /// Recherche ou filtrage de pointeurs terminé.
+    Pointer(crate::pointers::PointerMsg),
 }
 
 /// Dialogue de choix du processus.
@@ -267,6 +273,7 @@ pub struct App {
     pub hex: crate::hexview::HexView,
     pub scanner: Scanner,
     pub saved: Saved,
+    pub pointers: crate::pointers::Pointers,
     pub notices: Vec<Notice>,
     pub next_notice: u64,
     /// Message court de la barre d'état.
@@ -317,6 +324,7 @@ impl App {
             hex: crate::hexview::HexView::default(),
             scanner: Scanner::default(),
             saved: Saved::default(),
+            pointers: crate::pointers::Pointers::default(),
             notices: Vec::new(),
             next_notice: 1,
             status: "Prêt".into(),
@@ -453,6 +461,7 @@ impl App {
                 }
                 self.scan_done(tx, *session, result, elapsed, label);
             }
+            Msg::Pointer(m) => self.pointer_msg(m, tx),
         }
     }
 
@@ -516,6 +525,7 @@ impl App {
         self.target = Some(target);
         self.scanner_attach();
         self.saved_attach();
+        self.pointers_attach();
         self.notify(tx, NoticeKind::Success, &title, None);
         self.load_modules();
         self.load_regions();
@@ -542,6 +552,7 @@ impl App {
         };
         self.scanner_attach();
         self.saved_attach();
+        self.pointers_attach();
         self.status = format!("Détaché de {}", old.name());
     }
 
@@ -575,7 +586,7 @@ impl App {
             Nav::Modules => self.load_modules(),
             Nav::Regions => self.load_regions(),
             Nav::Hex => self.hex_publish(),
-            Nav::Scanner | Nav::Memory => {}
+            Nav::Scanner | Nav::Memory | Nav::Pointers => {}
         }
     }
 
@@ -1049,7 +1060,7 @@ mod tests {
     #[test]
     fn nav_labels_are_french() {
         assert_eq!(Nav::Regions.label(), "Régions");
-        assert_eq!(Nav::ALL.len(), 5);
+        assert_eq!(Nav::ALL.len(), 6);
         assert_eq!(Nav::ALL[0], Nav::Scanner);
     }
 

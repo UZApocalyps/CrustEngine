@@ -6,6 +6,7 @@
 use std::hint::black_box;
 use std::io::{self, BufRead, Write};
 use std::ptr::read_volatile;
+use std::sync::atomic::{AtomicPtr, Ordering};
 
 struct Player {
     vie: Box<i32>,
@@ -17,6 +18,11 @@ struct Player {
 struct Game {
     player: Box<Player>,
 }
+
+/// Pointeur global vers la partie : il vit dans la section `.data` de `test-target.exe`, à un
+/// décalage fixe du module. C'est le point de départ d'une chaîne de pointeurs stable
+/// (`test-target.exe+X -> Game -> Player -> vie`), même quand le tas change à chaque lancement.
+static GAME: AtomicPtr<Game> = AtomicPtr::new(std::ptr::null_mut());
 
 fn print_values(game: &Game) {
     let p: &Player = &game.player;
@@ -34,6 +40,7 @@ fn print_values(game: &Game) {
             read_volatile(or_ptr),
         )
     };
+    println!("GAME   @ {:#x} (static)", &GAME as *const _ as usize);
     println!("Game   @ {:#x}", game_addr as usize);
     println!("Player @ {:#x}", player_addr as usize);
     println!("vie     (i32) = {} @ {:#x}", vie, vie_ptr as usize);
@@ -51,6 +58,7 @@ fn main() {
             nom: String::from("Hero"),
         }),
     }));
+    GAME.store(&mut *game as *mut Game, Ordering::SeqCst);
     println!("PID = {}", std::process::id());
     print_values(&game);
     println!("Commandes : 1 = -7 PV, 2 = +250 or, 3 = vitesse x2, p = afficher, q = quitter");

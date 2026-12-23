@@ -1,11 +1,17 @@
-//! `crust` : outil en ligne de commande de CrustEngine (phase 1).
+//! `crust` : outil en ligne de commande de CrustEngine (phases 1 et 5).
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use crust_core::platform::{MemoryRegion, RegionKind, RegionState};
+use crust_core::pointer::{
+    filter_chains, pointer_size, scan_pointers, Expected, PointerPath, PointerScanOptions,
+    PointerScanResults,
+};
 use crust_core::process::{list_processes, open_by_name, open_by_pid, Process};
 use crust_core::region::{filter_regions, RegionFilter};
-use crust_core::value::{parse_address, Value, ValueType};
+use crust_core::scan::ScanControl;
+use crust_core::value::{parse_address, ScanType, Value, ValueType};
+use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(
@@ -70,6 +76,54 @@ enum Command {
         r#type: String,
         /// Valeur (décimal, ou 0x... pour les entiers)
         value: String,
+    },
+    /// Cherche les chaînes de pointeurs qui mènent à une adresse
+    Ptrscan {
+        /// PID ou nom du processus
+        target: String,
+        /// Adresse cherchée (hexa)
+        address: String,
+        /// Profondeur maximale
+        #[arg(long, default_value_t = 5)]
+        depth: usize,
+        /// Décalage maximal (hexa)
+        #[arg(long, default_value = "0x1000")]
+        max_offset: String,
+        /// Nombre maximal de chaînes
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        /// Fichier JSON des résultats
+        #[arg(short, long)]
+        out: PathBuf,
+    },
+    /// Garde les chaînes d'un fichier qui mènent encore à l'adresse ou à la valeur attendue
+    Ptrfilter {
+        /// PID ou nom du processus (relancé)
+        target: String,
+        /// Fichier JSON produit par ptrscan
+        file: PathBuf,
+        /// Adresse attendue (hexa)
+        #[arg(long)]
+        address: Option<String>,
+        /// Valeur attendue (avec --type)
+        #[arg(long)]
+        value: Option<String>,
+        /// Type de la valeur
+        #[arg(long, default_value = "i32")]
+        r#type: String,
+        /// Fichier JSON filtré (sinon le fichier d'entrée est remplacé)
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Résout un chemin de pointeurs et affiche chaque niveau
+    Ptrread {
+        /// PID ou nom du processus
+        target: String,
+        /// Chemin, ex. "test-target.exe"+0x1234 -> +0x10 -> +0x8
+        path: String,
+        /// Type de la valeur finale
+        #[arg(long, default_value = "i32")]
+        r#type: String,
     },
 }
 
@@ -207,6 +261,108 @@ fn run(cli: Cli) -> Result<()> {
             let p = open(&target)?;
             p.write_value(addr, &val)?;
             println!("{addr:#x} ({ty}) <- {val}");
+        }
+        Command::Ptrscan {
+            target,
+            address,
+            depth,
+            max_offset,
+            max_results,
+            out,
+        } => {
+            let addr = parse_address(&address)?;
+            let p = open(&target)?;
+            let modules = p.modules().context("impossible de lister les modules")?;
+            let opts = PointerScanOptions {
+                max_depth: depth,
+                max_offset: parse_address(&max_offset)?,
+                max_results,
+                pointer_size: pointer_size(p.arch()),
+                ..Default::default()
+            };
+            let started = std::time::Instant::now();
+            let mut r = scan_pointers(p.memory(), &modules, addr, &opts, &ScanControl::new())?;
+            r.process = p.name().to_string();
+            r.save(&out)?;
+            for c in r.chains.iter().take(20) {
+                println!("{c}");
+            }
+            println!(
+                "{} chaîne(s){} en {:.2} s (carte : {} pointeurs, {} adresses visitées) -> {}",
+                r.chains.len(),
+                if r.truncated {
+                    " (limite atteinte)"
+                } else {
+                    ""
+                },
+                started.elapsed().as_secs_f64(),
+                r.map_entries,
+                r.nodes,
+                out.display()
+            );
+        }
+        Command::Ptrfilter {
+            target,
+            file,
+            address,
+            value,
+            r#type,
+            out,
+        } => {
+            let expected = match (address, value) {
+                (Some(a), None) => Expected::Address(parse_address(&a)?),
+                (None, Some(v)) => Expected::Bytes(ScanType::parse(&r#type)?.encode(&v)?),
+                _ => anyhow::bail!("indiquez --address ou --value (une seule)"),
+            };
+            let mut r = PointerScanResults::load(&file)?;
+            let p = open(&target)?;
+            let modules = p.modules().context("impossible de lister les modules")?;
+            let before = r.chains.len();
+            r.chains = filter_chains(
+                &r.chains,
+                p.memory(),
+                &modules,
+                pointer_size(p.arch()),
+                &expected,
+                &ScanControl::new(),
+            )?;
+            let dest = out.unwrap_or(file);
+            r.save(&dest)?;
+            for c in r.chains.iter().take(20) {
+                println!("{c}");
+            }
+            println!(
+                "{} chaîne(s) gardée(s) sur {before} -> {}",
+                r.chains.len(),
+                dest.display()
+            );
+        }
+        Command::Ptrread {
+            target,
+            path,
+            r#type,
+        } => {
+            let ty = ValueType::parse(&r#type)?;
+            let path = PointerPath::parse(&path)?;
+            let p = open(&target)?;
+            let modules = p.modules().context("impossible de lister les modules")?;
+            let res = path.resolve(p.memory(), &modules, pointer_size(p.arch()));
+            if let Some(b) = res.base {
+                println!("base          = {b:#x}");
+            }
+            for (i, st) in res.steps.iter().enumerate() {
+                let read = st.read.map_or("??".into(), |v| format!("{v:#x}"));
+                let next = st.next.map_or("??".into(), |v| format!("{v:#x}"));
+                let off = if st.offset < 0 {
+                    format!("-{:#x}", st.offset.unsigned_abs())
+                } else {
+                    format!("+{:#x}", st.offset)
+                };
+                println!("niveau {}  [{:#x}] = {read}  {off} -> {next}", i + 1, st.at);
+            }
+            let addr = res.result()?;
+            let v = p.read_value(addr, ty)?;
+            println!("{path} = {v} @ {addr:#x}");
         }
     }
     Ok(())

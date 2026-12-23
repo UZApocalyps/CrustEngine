@@ -40,10 +40,16 @@ pub const SCENES: &[Scene] = &[
     ("memoire-hexa-clair", hex_memory_light),
     ("memoire-hexa-edition", hex_memory_edit),
     ("memoire-hexa-menu", hex_memory_menu),
+    ("pointeurs", crate::pointers::scene_results),
+    ("pointeurs-clair", crate::pointers::scene_results_light),
+    ("pointeurs-recherche", crate::pointers::scene_running),
+    ("pointeurs-filtre", crate::pointers::scene_filter),
+    ("pointeurs-editeur", crate::pointers::scene_editor),
+    ("pointeurs-gardes", crate::pointers::scene_saved),
 ];
 
 /// Attache le faux `test-target.exe` et charge ses modules et régions (sans thread).
-fn attach_demo(s: &mut App) {
+pub(crate) fn attach_demo(s: &mut App) {
     s.source = Source::Demo;
     let target: Target = Arc::new(DemoProcess::test_target());
     s.modules.all = target.modules().unwrap_or_default();
@@ -54,6 +60,7 @@ fn attach_demo(s: &mut App) {
     s.target = Some(target);
     s.scanner_attach();
     s.saved_attach();
+    s.pointers_attach();
 }
 
 pub fn empty(s: &mut App) {
@@ -286,6 +293,7 @@ fn saved_addresses(s: &mut App) {
             size: 4,
             frozen: false,
             frozen_value: None,
+            pointer: None,
         }),
         s.keep_entry(TableEntry::numeric(
             "Copie de la vie (pile)",
