@@ -52,6 +52,20 @@ pub fn read_value(mem: &dyn ProcessMemory, address: usize, ty: ValueType) -> Res
     Value::from_bytes(ty, &buf)
 }
 
+/// Lit exactement `len` octets (erreur si la lecture est partielle).
+pub fn read_bytes(mem: &dyn ProcessMemory, address: usize, len: usize) -> Result<Vec<u8>> {
+    let mut buf = vec![0u8; len];
+    let n = mem.read(address, &mut buf)?;
+    if n != len {
+        return Err(Error::PartialRead {
+            address,
+            read: n,
+            expected: len,
+        });
+    }
+    Ok(buf)
+}
+
 /// Écrit une valeur typée.
 pub fn write_value(mem: &dyn ProcessMemory, address: usize, value: &Value) -> Result<()> {
     mem.write(address, &value.to_bytes())

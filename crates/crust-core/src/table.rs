@@ -1,6 +1,8 @@
 //! Liste des adresses gardées, sauvegarde JSON, adresses `module+offset`.
 
+use crate::platform::ProcessMemory;
 use crate::process::ModuleInfo;
+use crate::scan::ScanEntry;
 use crate::value::{parse_address, ScanType, ValueType};
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -31,6 +33,48 @@ impl TableEntry {
             frozen: false,
             frozen_value: None,
         }
+    }
+
+    /// Entrée créée à partir d'un résultat de scan.
+    pub fn from_scan(description: &str, entry: &ScanEntry) -> Self {
+        Self {
+            description: description.to_string(),
+            address: entry.address,
+            ty: entry.ty,
+            size: entry.value.len(),
+            frozen: false,
+            frozen_value: None,
+        }
+    }
+
+    /// Lit la valeur actuelle (`size` octets).
+    pub fn read(&self, mem: &dyn ProcessMemory) -> Result<Vec<u8>> {
+        crate::process::read_bytes(mem, self.address, self.size)
+    }
+
+    /// Met en forme des octets lus selon le type de l'entrée.
+    pub fn format(&self, bytes: &[u8]) -> String {
+        self.ty.format(bytes)
+    }
+
+    /// Convertit une saisie en octets selon le type, sans rien écrire.
+    pub fn encode(&self, input: &str) -> Result<Vec<u8>> {
+        let bytes = self.ty.encode(input)?;
+        if self.ty.is_text() && bytes.len() > self.size {
+            return Err(Error::InvalidValue(format!(
+                "trop long : {} octets pour une valeur de {} octets",
+                bytes.len(),
+                self.size
+            )));
+        }
+        Ok(bytes)
+    }
+
+    /// Analyse la saisie et l'écrit ; renvoie les octets écrits.
+    pub fn write_input(&self, mem: &dyn ProcessMemory, input: &str) -> Result<Vec<u8>> {
+        let bytes = self.encode(input)?;
+        mem.write(self.address, &bytes)?;
+        Ok(bytes)
     }
 }
 
@@ -208,6 +252,33 @@ mod tests {
             m("game.exe", 0x40_0000, 0x1000),
             m("lib.dll", 0x7000_0000, 0x200),
         ]
+    }
+
+    #[test]
+    fn entry_read_write_and_from_scan() {
+        use crate::mock::MockMemory;
+        use crate::value::Value;
+        let mem = MockMemory::single_rw(0x1000, 0x100);
+        mem.poke_value(0x1010, &Value::I32(100)).unwrap();
+        let e = TableEntry::numeric("vie", 0x1010, ValueType::I32);
+        assert_eq!(e.format(&e.read(&mem).unwrap()), "100");
+        assert_eq!(e.write_input(&mem, "999").unwrap(), 999i32.to_le_bytes());
+        assert_eq!(e.format(&e.read(&mem).unwrap()), "999");
+        assert!(e.write_input(&mem, "abc").is_err());
+        // Lecture hors région : erreur, pas de panique.
+        assert!(TableEntry::numeric("x", 0x5000, ValueType::I32)
+            .read(&mem)
+            .is_err());
+        let scan = ScanEntry {
+            address: 0x1020,
+            ty: ScanType::Utf8,
+            value: b"Hero".to_vec(),
+            previous: b"Hero".to_vec(),
+        };
+        let t = TableEntry::from_scan("nom", &scan);
+        assert_eq!((t.address, t.size, t.ty), (0x1020, 4, ScanType::Utf8));
+        assert!(t.encode("Heroes").is_err());
+        assert_eq!(t.encode("Ana").unwrap(), b"Ana");
     }
 
     #[test]

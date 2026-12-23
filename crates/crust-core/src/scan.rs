@@ -641,6 +641,10 @@ impl ScanEntry {
     pub fn changed(&self) -> bool {
         self.value != self.previous
     }
+    /// Relit la valeur actuelle à cette adresse (même taille que la valeur trouvée).
+    pub fn read_current(&self, mem: &dyn ProcessMemory) -> Result<Vec<u8>> {
+        crate::process::read_bytes(mem, self.address, self.value.len())
+    }
 }
 
 /// Liste de résultats (RAM ou disque), accessible par pages.
@@ -936,11 +940,18 @@ fn next_group(
         for k in i..=j {
             let r = rec(k);
             let (a, l) = span(k);
+            let cur = &r[9..9 + l];
             if a - start + l <= got {
                 let new = &buf[a - start..a - start + l];
-                let cur = &r[9..9 + l];
                 if plan.test(r[8], cur, new) {
                     push_record(&mut out, vlen, a, r[8], new, cur);
+                }
+            } else {
+                // La fenêtre peut chevaucher deux régions (ou un trou) : la lecture groupée
+                // s'arrête alors tôt. On relit ces adresses une par une plutôt que de les perdre.
+                let mut one = vec![0u8; l];
+                if mem.read(a, &mut one).ok() == Some(l) && plan.test(r[8], cur, &one) {
+                    push_record(&mut out, vlen, a, r[8], &one, cur);
                 }
             }
         }
@@ -1237,6 +1248,38 @@ mod tests {
 
     fn put_i32(m: &MockMemory, off: usize, v: i32) {
         m.poke_value(BASE + off, &Value::I32(v)).unwrap();
+    }
+
+    #[test]
+    fn next_scan_window_across_two_regions() {
+        // Deux régions contiguës : la fenêtre de lecture d'un scan suivant les chevauche.
+        let m = Arc::new(MockMemory::from_regions(vec![
+            (BASE, vec![0u8; 0x1000], 0x04, RegionKind::Private),
+            (BASE + 0x1000, vec![0u8; 0x1000], 0x04, RegionKind::Private),
+        ]));
+        m.poke_value(BASE + 0xFF0, &Value::I32(100)).unwrap();
+        m.poke_value(BASE + 0x1010, &Value::I32(100)).unwrap();
+        let mut s = session(&m, i32t());
+        let ctl = ScanControl::new();
+        s.first_scan(&ex("100"), &ctl).unwrap();
+        assert_eq!(s.count(), 2);
+        m.poke_value(BASE + 0xFF0, &Value::I32(93)).unwrap();
+        m.poke_value(BASE + 0x1010, &Value::I32(93)).unwrap();
+        s.next_scan(&ScanMode::Decreased, &ctl).unwrap();
+        assert_eq!(addrs(&s), vec![BASE + 0xFF0, BASE + 0x1010]);
+    }
+
+    #[test]
+    fn read_current_follows_memory() {
+        let m = mem(0x1000);
+        put_i32(&m, 0x40, 100);
+        let mut s = session(&m, i32t());
+        s.first_scan(&ex("100"), &ScanControl::new()).unwrap();
+        let e = s.page(0, 1).unwrap().remove(0);
+        put_i32(&m, 0x40, 42);
+        assert_eq!(e.ty.format(&e.read_current(&*m).unwrap()), "42");
+        m.remove_region(BASE);
+        assert!(e.read_current(&*m).is_err());
     }
 
     #[test]
