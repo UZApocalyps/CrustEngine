@@ -107,6 +107,14 @@ pub fn screen(s: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> Screen {
         .child(field("Adresse (hexadécimal)", address).grow(1.0))
         .child(field("Type", ty_select))
         .child(row().gap(8.0).child(stop).child(read));
+    let show = m.watching.map(|(addr, _)| {
+        Button::new("Afficher en mémoire")
+            .variant(ButtonVariant::Ghost)
+            .leading(icon(&crate::widgets::hex_view::HEX_ICON, 14.0))
+            .on_press(move |s: &mut App, tx: &mut Tx| s.show_in_memory(addr, tx))
+            .build(k)
+            .key("rw-show-memory")
+    });
     let caption = match &m.address_error {
         Some(e) => text(e.clone()).font(type_::caption()).color(t.error).wrap(),
         None => text(
@@ -124,7 +132,14 @@ pub fn screen(s: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> Screen {
         .fill(t.surface)
         .border(1.0, t.border)
         .child(form_row)
-        .child(caption);
+        .child(
+            row()
+                .w_full()
+                .items_center()
+                .gap(8.0)
+                .child(caption.grow(1.0).min_w(0.0))
+                .children(show),
+        );
 
     let lower = match m.watching {
         Some((addr, ty)) => col()

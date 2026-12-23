@@ -2,6 +2,7 @@
 
 pub mod error;
 pub mod freeze;
+pub mod memview;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 pub mod platform;

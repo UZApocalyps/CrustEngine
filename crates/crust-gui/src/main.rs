@@ -8,6 +8,7 @@
 
 mod app;
 mod demo;
+mod hexview;
 mod saved;
 mod scanner;
 mod scenes;
@@ -29,6 +30,7 @@ fn setup(s: &mut App, wake: Waker) {
 /// Appelé au début de chaque image : on récupère les résultats des tâches de fond.
 fn poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
     s.now = t;
+    s.hex_sync_theme();
     let received = s.drain(tx);
     let expired = s.expire_notices();
     received || expired
@@ -59,6 +61,7 @@ fn main() {
 mod tests {
     use super::*;
     use crate::app::Nav;
+    use crate::hexview;
     use rune::{Env, Key, Mods, Runtime};
 
     fn runtime(scene: fn(&mut App)) -> Runtime<App> {
@@ -511,5 +514,221 @@ mod tests {
             .iter()
             .any(|n| n.title.contains("à vérifier")));
         let _ = std::fs::remove_file(&path);
+    }
+
+    // ---- vue Mémoire (phase 4) ----------------------------------------------------------
+
+    fn press_key(rt: &mut Runtime<App>, key: Key, shift: bool) {
+        rt.key(KeyEvent {
+            key,
+            mods: Mods {
+                shift,
+                ..Mods::default()
+            },
+        });
+        rt.frame(1.0 / 60.0);
+    }
+
+    fn hex_slot_text(rt: &Runtime<App>, addr: usize) -> String {
+        let h = &rt.state.hex;
+        h.slots[addr - h.top].hex.get().to_string()
+    }
+
+    #[test]
+    fn go_to_address_and_edit_a_byte_with_the_keyboard() {
+        let mut rt = runtime(scenes::scanner_empty);
+        click(&mut rt, "nav-hex");
+        assert_eq!(rt.state.nav, Nav::Hex);
+        assert!(rt.find("hex-empty").is_some());
+        // « module+offset » refusé s'il n'existe pas, puis l'adresse de la vie.
+        rt.update(|s, tx| {
+            s.hex.location = rune::TextEdit::new("absent.dll+0x10");
+            s.hex_go(tx);
+        });
+        assert!(rt.state.hex.location_error.is_some());
+        rt.update(|s, _| s.hex.location = rune::TextEdit::new(format!("{:#x}", demo::HEALTH_ADDR)));
+        click(&mut rt, "hex-go");
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert!(rt.state.hex.open);
+        assert_eq!(rt.state.hex.cursor, demo::HEALTH_ADDR);
+        assert!(rt.find("hex-grid").is_some());
+        assert_eq!(hex_slot_text(&rt, demo::HEALTH_ADDR), "64");
+        // Le nombre de lignes suit la hauteur réelle de la zone.
+        assert!(
+            rt.state.hex.rows > 4 && rt.state.hex.rows < 40,
+            "{}",
+            rt.state.hex.rows
+        );
+        // Clic sur l'octet de la vie (la souris place le curseur et donne le focus).
+        rt.update(|s, _| s.hex_set_cursor(demo::HEALTH_ADDR + 5, false));
+        rt.frame(1.0 / 60.0);
+        let i = (demo::HEALTH_ADDR - rt.state.hex.top) / hexview::COLS;
+        let j = demo::HEALTH_ADDR % hexview::COLS;
+        let (x, y) = rt
+            .find(&format!("hx-{i}-{j}"))
+            .unwrap_or_else(|| panic!("cellule"));
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.hex.cursor, demo::HEALTH_ADDR);
+        // « 7 » « b » : 0x7B = 123.
+        press_key(&mut rt, Key::Text("7".into()), false);
+        assert_eq!(rt.state.hex.nibble, Some(7));
+        assert!(rt.find(&format!("hx-p-{i}-{j}")).is_some());
+        press_key(&mut rt, Key::Text("b".into()), false);
+        assert_eq!(read_i32(&rt, demo::HEALTH_ADDR), 123);
+        assert_eq!(rt.state.hex.cursor, demo::HEALTH_ADDR + 1);
+        // Écriture refusée dans une section en lecture seule : notification, pas de panique.
+        let text = rt.state.modules.all[0].base + 0x1000;
+        rt.update(|s, tx| s.show_in_memory(text, tx));
+        press_key(&mut rt, Key::Text("9".into()), false);
+        press_key(&mut rt, Key::Text("0".into()), false);
+        assert!(rt
+            .state
+            .notices
+            .iter()
+            .any(|n| n.title == "Écriture impossible"));
+    }
+
+    #[test]
+    fn selection_drives_the_inspector_and_copy() {
+        use crust_core::value::{ScanType, ValueType};
+        let mut rt = runtime(scenes::hex_memory);
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
+        rt.update(|s, _| s.hex_set_cursor(demo::HEALTH_ADDR, false));
+        rt.frame(1.0 / 60.0);
+        rt.update(|_, tx| tx.focus("hex-grid", false));
+        rt.frame(1.0 / 60.0);
+        for _ in 0..3 {
+            press_key(&mut rt, Key::Right, true);
+        }
+        assert_eq!(rt.state.hex.selected_len(), 4);
+        assert_eq!(
+            rt.state.hex_inspect_value(ScanType::Num(ValueType::I32)),
+            "100"
+        );
+        assert_eq!(
+            rt.state.hex_inspect_value(ScanType::Num(ValueType::U8)),
+            "100"
+        );
+        rt.update(|s, tx| {
+            assert_eq!(s.hex_copy(tx).as_deref(), Some("64 00 00 00"));
+        });
+        // Échap réduit la sélection au curseur ; flèche bas descend d'une ligne.
+        press_key(&mut rt, Key::Escape, false);
+        assert_eq!(rt.state.hex.selected_len(), 1);
+        let c = rt.state.hex.cursor;
+        press_key(&mut rt, Key::Down, false);
+        assert_eq!(rt.state.hex.cursor, c + hexview::COLS);
+        // Édition typée depuis l'inspecteur : f32 à l'adresse de la vitesse.
+        rt.update(|s, _| {
+            s.hex_set_cursor(demo::SPEED_ADDR, false);
+            s.hex_begin_edit(ScanType::Num(ValueType::F32));
+        });
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("inspect-edit-f32").is_some());
+        rt.update(|s, tx| {
+            if let Some(e) = s.hex.inspect_edit.as_mut() {
+                e.text = rune::TextEdit::new("2.25");
+            }
+            s.hex_commit_edit(tx);
+        });
+        assert_eq!(
+            rt.state.hex_inspect_value(ScanType::Num(ValueType::F32)),
+            "2.25"
+        );
+        // « Ajouter aux adresses gardées » depuis la ligne f32.
+        click(&mut rt, "inspect-keep-f32");
+        assert_eq!(rt.state.saved.rows.len(), 1);
+        assert_eq!(rt.state.saved.rows[0].entry.address, demo::SPEED_ADDR);
+    }
+
+    #[test]
+    fn show_in_memory_from_a_scan_result() {
+        let mut rt = runtime(scenes::scanner_results);
+        let e = rt.state.result_at(0).unwrap_or_else(|| panic!("résultat"));
+        let key = format!("res-{:x}", e.address);
+        let (x, y) = rt.find(&key).unwrap_or_else(|| panic!("{key}"));
+        rt.secondary_down(x, y);
+        rt.secondary_up(x, y);
+        for _ in 0..30 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert_eq!(rt.state.hex.menu.map(|m| m.0), Some(e.address));
+        click(&mut rt, "menu-show-memory");
+        assert!(rt.state.hex.menu.is_none());
+        assert_eq!(rt.state.nav, Nav::Hex);
+        assert_eq!(rt.state.hex.cursor, e.address);
+        assert!(rt.state.hex.open);
+        // Depuis le bouton « Mémoire » du tableau des résultats, et depuis Lire / écrire.
+        rt.update(|s, _| {
+            s.nav = Nav::Scanner;
+            s.scanner.table.select("1");
+        });
+        rt.frame(1.0 / 60.0);
+        click(&mut rt, "show-result-memory");
+        let e1 = rt.state.result_at(1).map(|e| e.address);
+        assert_eq!(Some(rt.state.hex.cursor), e1);
+        let mut rt = runtime(scenes::memory);
+        click(&mut rt, "rw-show-memory");
+        assert_eq!(rt.state.hex.cursor, demo::HEALTH_ADDR);
+    }
+
+    /// Un cran de molette (événement complet, comme la fenêtre en envoie).
+    fn wheel(rt: &mut Runtime<App>, x: f32, y: f32, dy: f32) {
+        rt.wheel_event(rune::WheelEvent::new(0.0, dy).at(x, y));
+    }
+
+    #[test]
+    fn long_scroll_with_live_changes_does_not_panic() {
+        let mut rt = runtime(scenes::hex_memory);
+        rt.set_paint_keep_strict(true);
+        rt.set_wheel_glide(false);
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
+        let (x, y) = rt.find("hx-lines").unwrap_or_else(|| panic!("lignes"));
+        rt.pointer_move(x + 40.0, y + 40.0);
+        rt.frame(1.0 / 60.0);
+        let target = rt.state.target.clone().unwrap_or_else(|| panic!("cible"));
+        let mut seed: u32 = 12345;
+        let start_top = rt.state.hex.top;
+        for f in 0..360u32 {
+            if f == 30 {
+                assert!(rt.state.hex.top > start_top, "la molette fait défiler");
+            }
+            // Le « jeu » écrit partout dans la fenêtre visible.
+            let top = rt.state.hex.top;
+            for _ in 0..24 {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                let a = top + (seed as usize >> 8) % (rt.state.hex.rows * hexview::COLS);
+                let _ = target.memory().write(a, &[(seed >> 24) as u8]);
+            }
+            rt.state.hex_refresh_now();
+            match f % 90 {
+                0..=29 => wheel(&mut rt, x + 40.0, y + 40.0, -60.0),
+                30..=44 => wheel(&mut rt, x + 40.0, y + 40.0, 45.0),
+                45..=59 => press_key(&mut rt, Key::Down, f % 2 == 0),
+                60..=64 => press_key(&mut rt, Key::PageDown, false),
+                65..=69 => press_key(&mut rt, Key::PageUp, true),
+                70 => rt.update(|s, _| s.hex_scroll_to_fraction(0.5)),
+                71 => rt.update(|s, _| s.theme = crate::theme::ThemeChoice::Light),
+                72 => rt.update(|s, _| s.theme = crate::theme::ThemeChoice::Dark),
+                _ => {}
+            }
+            rt.frame(1.0 / 60.0);
+            let h = &rt.state.hex;
+            assert!(h.top >= h.range.0 && h.top <= h.max_top());
+        }
+        // Le thread de fond tourne aussi pendant quelques vraies images.
+        for _ in 0..40 {
+            rt.frame(1.0 / 60.0);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(rt.find("hex-grid").is_some());
     }
 }

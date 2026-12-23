@@ -28,10 +28,17 @@ pub enum Nav {
     Modules,
     Regions,
     Memory,
+    Hex,
 }
 
 impl Nav {
-    pub const ALL: [Nav; 4] = [Nav::Scanner, Nav::Modules, Nav::Regions, Nav::Memory];
+    pub const ALL: [Nav; 5] = [
+        Nav::Scanner,
+        Nav::Modules,
+        Nav::Regions,
+        Nav::Memory,
+        Nav::Hex,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -39,6 +46,7 @@ impl Nav {
             Nav::Modules => "Modules",
             Nav::Regions => "Régions",
             Nav::Memory => "Lire / écrire",
+            Nav::Hex => "Mémoire",
         }
     }
 
@@ -48,6 +56,7 @@ impl Nav {
             Nav::Modules => "nav-modules",
             Nav::Regions => "nav-regions",
             Nav::Memory => "nav-memory",
+            Nav::Hex => "nav-hex",
         }
     }
 }
@@ -255,6 +264,7 @@ pub struct App {
     pub modules: Modules,
     pub regions: Regions,
     pub memory: MemoryRw,
+    pub hex: crate::hexview::HexView,
     pub scanner: Scanner,
     pub saved: Saved,
     pub notices: Vec<Notice>,
@@ -304,6 +314,7 @@ impl App {
             modules: Modules::default(),
             regions: Regions::default(),
             memory: MemoryRw::default(),
+            hex: crate::hexview::HexView::default(),
             scanner: Scanner::default(),
             saved: Saved::default(),
             notices: Vec::new(),
@@ -492,6 +503,7 @@ impl App {
         self.memory.watch = None;
         self.memory.watching = None;
         self.memory.live = LiveSlots::default();
+        self.hex_reset();
         self.modules.all.clear();
         self.modules.visible.clear();
         self.modules.table.reset_selection();
@@ -522,6 +534,7 @@ impl App {
         );
         self.memory.watch = None;
         self.memory.watching = None;
+        self.hex_reset();
         self.modules = Modules::default();
         self.regions = Regions {
             filter: self.regions.filter.clone(),
@@ -561,6 +574,7 @@ impl App {
         match self.nav {
             Nav::Modules => self.load_modules(),
             Nav::Regions => self.load_regions(),
+            Nav::Hex => self.hex_publish(),
             Nav::Scanner | Nav::Memory => {}
         }
     }
@@ -717,7 +731,11 @@ fn elevation_allowed(exe: &std::path::Path, args: &[String], under_test: bool) -
 pub fn relaunch_as_admin() -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
     let all: Vec<String> = std::env::args().skip(1).collect();
-    if rune::is_headless() || !elevation_allowed(&exe, &all, cfg!(test)) {
+    // Garde : jamais de relance depuis les tests, les scènes ou un script (sinon boucle).
+    let scripted = all
+        .iter()
+        .any(|a| matches!(a.as_str(), "--snap" | "--script"));
+    if rune::is_headless() || scripted || !elevation_allowed(&exe, &all, cfg!(test)) {
         return refuse_elevation();
     }
     let args: Vec<String> = all
@@ -737,7 +755,7 @@ pub fn relaunch_as_admin() -> std::io::Result<()> {
         .map(|_| ())
 }
 
-fn capitalize(s: &str) -> String {
+pub(crate) fn capitalize(s: &str) -> String {
     let mut c = s.chars();
     match c.next() {
         Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
@@ -1031,7 +1049,7 @@ mod tests {
     #[test]
     fn nav_labels_are_french() {
         assert_eq!(Nav::Regions.label(), "Régions");
-        assert_eq!(Nav::ALL.len(), 4);
+        assert_eq!(Nav::ALL.len(), 5);
         assert_eq!(Nav::ALL[0], Nav::Scanner);
     }
 

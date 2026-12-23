@@ -631,6 +631,19 @@ fn results_card(s: &App, t: &Theme, k: &Kit) -> El {
         })
         .build(k)
         .key("keep-result");
+    let show = Button::new("Mémoire")
+        .variant(ButtonVariant::Neutral)
+        .control_size(ControlSize::Small)
+        .leading(icon(&crate::widgets::hex_view::HEX_ICON, 13.0).color(t.text))
+        .help("Afficher en mémoire (ou clic droit sur une adresse)")
+        .disabled(selected.is_none())
+        .on_press(|s: &mut App, tx: &mut Tx| {
+            if let Some(e) = results_table::selected(s).and_then(|i| s.result_at(i)) {
+                s.show_in_memory(e.address, tx);
+            }
+        })
+        .build(k)
+        .key("show-result-memory");
     let tag = match sc.stage {
         ScanStage::Results { count } => Some(widgets::tag(
             crate::app::thousands(count as usize),
@@ -659,6 +672,7 @@ fn results_card(s: &App, t: &Theme, k: &Kit) -> El {
                     .font(type_::caption())
                     .color(t.faint),
             )
+            .child(show)
             .child(keep);
     }
 
