@@ -155,6 +155,56 @@ mod tests {
         assert!(!rt.state.notices.is_empty());
     }
 
+    static ELEVATE_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    /// Faux lanceur : compte l'appel et ne lance rien.
+    fn fake_elevate() -> std::io::Result<()> {
+        ELEVATE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(std::io::Error::other("faux lanceur"))
+    }
+
+    #[test]
+    fn admin_relaunch_uses_injected_launcher_only() {
+        let mut rt = runtime(|s| {
+            s.notices.push(crate::app::Notice {
+                id: 1,
+                kind: crate::app::NoticeKind::Error,
+                title: "Accès refusé".into(),
+                body: None,
+                admin: true,
+                expires: f64::INFINITY,
+            });
+        });
+        // Par défaut, en test, le lanceur refuse sans rien lancer.
+        assert_eq!(
+            (rt.state.elevate)().map_err(|e| e.kind()),
+            Err(std::io::ErrorKind::Unsupported)
+        );
+        // Laisser tourner la scène n'appelle jamais le lanceur : seul un clic le fait.
+        rt.state.elevate = fake_elevate;
+        for _ in 0..120 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert_eq!(ELEVATE_CALLS.load(std::sync::atomic::Ordering::SeqCst), 0);
+        rt.click_by_role("button", "Relancer en administrateur");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(ELEVATE_CALLS.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(rt
+            .state
+            .notices
+            .iter()
+            .any(|n| n.title == "Relance impossible"));
+    }
+
+    #[test]
+    fn real_relaunch_never_runs_under_test() {
+        // Le vrai lanceur refuse sous `cargo test` : rien n'est lancé.
+        assert_eq!(
+            app::relaunch_as_admin().map_err(|e| e.kind()),
+            Err(std::io::ErrorKind::Unsupported)
+        );
+    }
+
     #[test]
     fn access_denied_shows_admin_notice() {
         let mut rt = runtime(|s| {

@@ -268,7 +268,12 @@ pub struct App {
     pub tx: Sender<Msg>,
     pub rx: Receiver<Msg>,
     pub waker: Option<Waker>,
+    /// Lance la relance en administrateur (injectable : les tests mettent un faux lanceur).
+    pub elevate: Elevator,
 }
+
+/// Lanceur de « Relancer en administrateur ». Seul le bouton du toast (clic humain) l'appelle.
+pub type Elevator = fn() -> std::io::Result<()>;
 
 impl Default for App {
     fn default() -> Self {
@@ -309,6 +314,11 @@ impl App {
             tx,
             rx,
             waker: None,
+            elevate: if cfg!(test) {
+                refuse_elevation
+            } else {
+                relaunch_as_admin
+            },
         }
     }
 
@@ -682,11 +692,36 @@ impl App {
     }
 }
 
+/// Lanceur des tests : ne lance jamais rien.
+pub fn refuse_elevation() -> std::io::Result<()> {
+    Err(std::io::Error::new(
+        std::io::ErrorKind::Unsupported,
+        "relance en administrateur désactivée ici",
+    ))
+}
+
+/// Peut-on relancer en administrateur ? Jamais sous `cargo test`, ni en mode sans fenêtre
+/// (`--snap`, `--script`…) ou de scène (`--scene`), ni si l'exe courant n'est pas `crust-gui` :
+/// relancer un binaire de test (élevé) relancerait les tests, et ainsi de suite.
+fn elevation_allowed(exe: &std::path::Path, args: &[String], under_test: bool) -> bool {
+    !under_test
+        && exe
+            .file_stem()
+            .is_some_and(|s| s.eq_ignore_ascii_case("crust-gui"))
+        && !args
+            .iter()
+            .any(|a| a == "--scene" || a.starts_with("--scene="))
+}
+
 /// « Relancer en administrateur » : demande l'élévation (UAC) via PowerShell, sans `unsafe`.
 pub fn relaunch_as_admin() -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
-    let args: Vec<String> = std::env::args()
-        .skip(1)
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    if rune::is_headless() || !elevation_allowed(&exe, &all, cfg!(test)) {
+        return refuse_elevation();
+    }
+    let args: Vec<String> = all
+        .iter()
         .map(|a| format!("'{}'", a.replace('\'', "''")))
         .collect();
     let mut cmd = format!(
@@ -998,5 +1033,21 @@ mod tests {
         assert_eq!(Nav::Regions.label(), "Régions");
         assert_eq!(Nav::ALL.len(), 4);
         assert_eq!(Nav::ALL[0], Nav::Scanner);
+    }
+
+    #[test]
+    fn elevation_only_for_the_real_app() {
+        let app = std::path::Path::new("x/crust-gui.exe");
+        let none: Vec<String> = Vec::new();
+        assert!(elevation_allowed(app, &none, false));
+        assert!(!elevation_allowed(app, &none, true));
+        let test_bin = std::path::Path::new("x/deps/crust_gui-f313f2684d7ebda0.exe");
+        assert!(!elevation_allowed(test_bin, &none, false));
+        assert!(!elevation_allowed(
+            app,
+            &["--scene".into(), "vide".into()],
+            false
+        ));
+        assert!(!elevation_allowed(app, &["--scene=vide".into()], false));
     }
 }

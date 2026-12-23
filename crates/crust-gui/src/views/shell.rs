@@ -1,7 +1,7 @@
 //! Disposition générale : barre latérale, zone principale, panneau du bas (adresses gardées),
 //! barre d'état, notifications et raccourcis clavier.
 
-use crate::app::{relaunch_as_admin, thousands, App, Nav, NoticeKind};
+use crate::app::{thousands, App, Nav, NoticeKind};
 use crate::scanner::human_duration;
 use crate::theme::{layout, motion, radius, space, type_, Theme};
 use crate::views::{memory_rw, modules, process_picker, regions, saved_addresses, scanner, Screen};
@@ -562,7 +562,7 @@ fn toasts(s: &App, t: &Theme, k: &Kit) -> El {
                     k,
                     "Relancer en administrateur",
                     true,
-                    move |s: &mut App, tx: &mut Tx| match relaunch_as_admin() {
+                    move |s: &mut App, tx: &mut Tx| match (s.elevate)() {
                         Ok(()) => tx.quit(),
                         Err(e) => {
                             s.dismiss(id);
