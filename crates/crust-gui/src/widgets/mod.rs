@@ -1,6 +1,7 @@
 //! Composants maison réutilisables.
 
 pub mod editable_value;
+pub mod hex_view;
 pub mod icons;
 pub mod logo;
 pub mod results_table;

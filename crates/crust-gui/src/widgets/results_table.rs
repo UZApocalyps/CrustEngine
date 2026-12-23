@@ -13,7 +13,8 @@ use std::borrow::Cow;
 /// Adresse en deux tons : `module.exe+0x2A40` (module discret) ou l'adresse brute.
 pub fn address_el(t: &Theme, address: usize, modules: &[crust_core::process::ModuleInfo]) -> El {
     let font = type_::mono(13.0);
-    match resolve_to_module(address, modules) {
+    // Clic droit : « Afficher en mémoire ».
+    let el = match resolve_to_module(address, modules) {
         Some((name, off)) => row()
             .min_w(0.0)
             .child(text(name.to_string()).font(font).color(t.muted))
@@ -24,7 +25,8 @@ pub fn address_el(t: &Theme, address: usize, modules: &[crust_core::process::Mod
                 .color(t.address)
                 .truncate(),
         ),
-    }
+    };
+    crate::views::memory::address_menu_trigger(el, address)
 }
 
 /// Valeur live avec son surlignage doux quand elle change.

@@ -167,7 +167,14 @@ fn table(s: &App, t: &Theme, k: &Kit) -> El {
     .cell(move |s: &App, i, col| {
         let r = &s.regions.shown[i];
         match col {
-            "base" => Cell::text(fmt_addr(r.base)).mono().color(tt.address),
+            "base" => Cell::el(crate::views::memory::address_menu_trigger(
+                text(fmt_addr(r.base))
+                    .font(type_::mono(13.0))
+                    .color(tt.address)
+                    .key(format!("region-base-{:x}", r.base)),
+                r.base,
+            ))
+            .label(fmt_addr(r.base)),
             "end" => Cell::text(fmt_addr(r.base + r.size)).mono().muted(),
             "size" => Cell::text(human_size(r.size)).mono(),
             "protection" => {
@@ -193,6 +200,12 @@ fn table(s: &App, t: &Theme, k: &Kit) -> El {
         }
     })
     .on_sort(|s: &mut App, _, _, _| s.regions.refilter())
+    // Double-clic ou Entrée : la région dans la vue Mémoire.
+    .on_open(|s: &mut App, id, tx: &mut rune::Tx| {
+        if let Ok(base) = usize::from_str_radix(id, 16) {
+            s.show_in_memory(base, tx);
+        }
+    })
     .zebra(true)
     .build(s, k)
     .grow(1.0)

@@ -1,5 +1,6 @@
 //! Les écrans de l'application (un fichier par écran ou panneau).
 
+pub mod memory;
 pub mod memory_rw;
 pub mod modules;
 pub mod process_picker;

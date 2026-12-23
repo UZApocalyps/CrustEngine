@@ -36,6 +36,10 @@ pub const SCENES: &[Scene] = &[
     ("scanner-historique", scanner_history),
     ("adresses-gardees", saved_addresses),
     ("adresses-gardees-clair", saved_addresses_light),
+    ("memoire-hexa", hex_memory),
+    ("memoire-hexa-clair", hex_memory_light),
+    ("memoire-hexa-edition", hex_memory_edit),
+    ("memoire-hexa-menu", hex_memory_menu),
 ];
 
 /// Attache le faux `test-target.exe` et charge ses modules et régions (sans thread).
@@ -301,4 +305,40 @@ fn saved_addresses(s: &mut App) {
 fn saved_addresses_light(s: &mut App) {
     saved_addresses(s);
     s.theme = ThemeChoice::Light;
+}
+
+// ---- mémoire (vue hexadécimale) -----------------------------------------------------------
+
+/// La vue Mémoire ouverte sur la vie de `test-target`, ses 4 octets sélectionnés.
+pub fn hex_memory(s: &mut App) {
+    attach_demo(s);
+    let mut tx = rune::Tx::default();
+    s.show_in_memory(crate::demo::HEALTH_ADDR, &mut tx);
+    s.hex_set_cursor(crate::demo::HEALTH_ADDR + 3, true);
+}
+
+fn hex_memory_light(s: &mut App) {
+    hex_memory(s);
+    s.theme = ThemeChoice::Light;
+    s.hex_sync_theme();
+}
+
+/// Édition en cours (premier chiffre tapé) pendant que le « jeu » change des valeurs.
+fn hex_memory_edit(s: &mut App) {
+    hex_memory(s);
+    s.hex_set_cursor(crate::demo::SPEED_ADDR, false);
+    poke(s, crate::demo::HEALTH_ADDR, Value::I32(93));
+    poke(s, crate::demo::GOLD_ADDR, Value::I64(5250));
+    s.hex_refresh_now();
+    s.hex.nibble = Some(0x4);
+    s.status = "Édition de 0x1F4A3C02A60 : tapez le second chiffre".into();
+}
+
+/// Clic droit sur un résultat du scanner : « Afficher en mémoire ».
+fn hex_memory_menu(s: &mut App) {
+    scanner_results(s);
+    let addr = s
+        .result_at(3)
+        .map_or(crate::demo::HEALTH_ADDR, |e| e.address);
+    s.hex.menu = Some((addr, rune::PointerPress { x: 372.0, y: 442.0 }));
 }
