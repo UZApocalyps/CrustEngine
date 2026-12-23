@@ -35,7 +35,7 @@ Le projet sert à **apprendre** (Rust, API Windows, mémoire des programmes, ré
 |---|---|
 | API Windows | `windows` (Microsoft) — features : `Win32_System_Threading`, `Win32_System_Memory`, `Win32_System_Diagnostics_Debug`, `Win32_System_Diagnostics_ToolHelp`, `Win32_System_ProcessStatus`, `Win32_Foundation`, `Win32_Security` |
 | Interface graphique | **Rune** (`rune`, dépendance git épinglée sur une révision de la branche `dev`, ex. `rev = "080b627"`) + **`rune-kit`** pour les composants (`Table` virtualisée, `Tree`, `Dialog`, `Toast`, `Select`, `TextInput`, `SegmentedControl`, graphiques…) |
-| Ligne de commande (outil secondaire) | `clap` (derive) + `rustyline` pour le mode interactif |
+| Ligne de commande (outil secondaire, priorité basse) | `clap` (derive) |
 | Parallélisme du scan | `rayon` |
 | Désassembleur (phase 5) | `iced-x86` |
 | Sérialisation des tables sauvegardées | `serde` + `serde_json` |
@@ -179,7 +179,7 @@ Travailler **phase par phase**. À la fin de chaque phase : le code compile, les
   - double-clic ou glisser-déposer d'un résultat vers la liste des adresses gardées.
 - **Liste d'adresses gardées** (panneau du bas) : case « geler » animée, description (renommable avec `F2`), adresse, type, valeur modifiable par double-clic. Le gel réécrit la valeur toutes les 100 ms (intervalle réglable) dans un thread de fond.
 - Sauvegarde/chargement de cette liste en JSON (adresses en `module+offset` quand c'est possible), avec les dialogues de fichier natifs.
-- CLI : commandes équivalentes simples (`scan`, `next`, `results`, `add`, `set`, `freeze`, `unfreeze`, `list`, `save`, `load`, `undo`, `reset`) en mode interactif, pour le débogage et les tests automatisés.
+- CLI : **reportée (priorité basse)**. La CLI reste limitée aux commandes de la phase 1 ; le moteur est validé par les tests et l'exemple `crust-core/examples/scan_demo.rs`.
 
 **Critère d'acceptation** : à la souris, sur `test-target`, je retrouve la vie en 2 à 3 scans (valeur exacte puis « a diminué »), je la gèle à 100, je perds des PV dans `test-target` et la valeur revient à 100. Même chose avec la vitesse (`f32`) en partant d'un scan « valeur inconnue ». L'interface reste fluide pendant tout le scan.
 

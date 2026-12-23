@@ -3,8 +3,15 @@ name = "crust-core"
 version.workspace = true
 edition.workspace = true
 
+[features]
+# Expose `crust_core::mock::MockMemory` aux crates dépendants (tests).
+mock = []
+
 [dependencies]
 thiserror.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true

@@ -147,99 +147,25 @@ mod native {
             &self.inner
         }
     }
-}
 
-#[cfg(test)]
-pub(crate) mod mock {
-    use crate::platform::*;
-    use crate::{Error, Result};
-    use std::sync::Mutex;
-
-    /// Fausse mémoire : plusieurs régions avec contenu en RAM.
-    pub struct MockMemory {
-        regions: Mutex<Vec<(MemoryRegion, Vec<u8>)>>,
-    }
-
-    impl MockMemory {
-        pub fn new() -> Self {
-            let mk = |base, raw, kind| {
-                (
-                    MemoryRegion {
-                        base,
-                        size: 0x1000,
-                        protection: Protection::from_raw(raw),
-                        state: RegionState::Commit,
-                        kind,
-                    },
-                    vec![0u8; 0x1000],
-                )
-            };
-            Self {
-                regions: Mutex::new(vec![
-                    mk(0x1000, 0x04, RegionKind::Private),
-                    mk(0x2000, 0x02, RegionKind::Image),
-                    mk(0x10000, 0x04, RegionKind::Mapped),
-                ]),
-            }
-        }
-    }
-
-    impl ProcessMemory for MockMemory {
+    /// Permet de partager un `Arc<Process>` comme `Arc<dyn ProcessMemory>`.
+    impl ProcessMemory for Process {
         fn regions(&self) -> Result<Vec<MemoryRegion>> {
-            let g = self.regions.lock().map_err(|_| Error::Unsupported)?;
-            Ok(g.iter().map(|(r, _)| r.clone()).collect())
+            self.inner.regions()
         }
-
         fn read(&self, address: usize, buf: &mut [u8]) -> Result<usize> {
-            let g = self.regions.lock().map_err(|_| Error::Unsupported)?;
-            for (r, data) in g.iter() {
-                if address >= r.base && address < r.base + r.size {
-                    let off = address - r.base;
-                    let n = buf.len().min(r.size - off);
-                    buf[..n].copy_from_slice(&data[off..off + n]);
-                    return Ok(n);
-                }
-            }
-            Err(Error::ReadFailed {
-                address,
-                reason: "adresse non mappée".into(),
-            })
+            self.inner.read(address, buf)
         }
-
-        fn write(&self, address: usize, bytes: &[u8]) -> Result<()> {
-            let mut g = self.regions.lock().map_err(|_| Error::Unsupported)?;
-            for (r, data) in g.iter_mut() {
-                if address >= r.base && address < r.base + r.size {
-                    let off = address - r.base;
-                    if !r.protection.writable {
-                        return Err(Error::WriteFailed {
-                            address,
-                            reason: "région en lecture seule".into(),
-                        });
-                    }
-                    if bytes.len() > r.size - off {
-                        return Err(Error::PartialWrite {
-                            address,
-                            written: r.size - off,
-                            expected: bytes.len(),
-                        });
-                    }
-                    data[off..off + bytes.len()].copy_from_slice(bytes);
-                    return Ok(());
-                }
-            }
-            Err(Error::WriteFailed {
-                address,
-                reason: "adresse non mappée".into(),
-            })
+        fn write(&self, address: usize, data: &[u8]) -> Result<()> {
+            self.inner.write(address, data)
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::mock::MockMemory;
     use super::*;
+    use crate::mock::MockMemory;
     use crate::region::{filter_regions, RegionFilter};
 
     #[test]

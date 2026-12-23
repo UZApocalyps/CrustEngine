@@ -244,6 +244,228 @@ pub fn parse_address(s: &str) -> Result<usize> {
     usize::from_str_radix(digits, 16).map_err(|_| Error::InvalidAddress(s.to_string()))
 }
 
+// ---------------------------------------------------------------------------
+// Types de scan étendus : chaînes, suite d'octets, « tous les entiers ».
+// ---------------------------------------------------------------------------
+
+/// Type de donnée recherchée par le scanner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScanType {
+    /// Un type numérique précis.
+    Num(ValueType),
+    /// Tous les entiers (1, 2, 4 et 8 octets) en une seule passe.
+    AllInts,
+    Utf8,
+    Utf16,
+    /// Suite d'octets, avec jokers `??` possibles.
+    Bytes,
+}
+
+impl ScanType {
+    /// Analyse un nom : `i32`, `ints`, `utf8`, `utf16`, `bytes`...
+    pub fn parse(s: &str) -> Result<Self> {
+        let lower = s.trim().to_ascii_lowercase();
+        Ok(match lower.as_str() {
+            "ints" | "int" | "all" | "allints" | "entiers" => Self::AllInts,
+            "utf8" | "string" | "str" | "texte" => Self::Utf8,
+            "utf16" | "wstring" => Self::Utf16,
+            "bytes" | "aob" | "octets" => Self::Bytes,
+            _ => Self::Num(ValueType::parse(s)?),
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Num(t) => t.name(),
+            Self::AllInts => "ints",
+            Self::Utf8 => "utf8",
+            Self::Utf16 => "utf16",
+            Self::Bytes => "bytes",
+        }
+    }
+
+    pub fn is_text(self) -> bool {
+        matches!(self, Self::Utf8 | Self::Utf16 | Self::Bytes)
+    }
+
+    /// Alignement par défaut en octets.
+    pub fn default_alignment(self) -> usize {
+        match self {
+            Self::Num(t) => t.size(),
+            Self::AllInts => 1, // chaque sous-type garde le sien, voir le scanner
+            Self::Utf8 | Self::Bytes => 1,
+            Self::Utf16 => 2,
+        }
+    }
+
+    /// Convertit une saisie en octets (valeur à écrire) : nombre, texte ou octets exacts.
+    pub fn encode(self, input: &str) -> Result<Vec<u8>> {
+        match self {
+            Self::Num(t) => Ok(Value::parse(t, input)?.to_bytes()),
+            Self::AllInts => Err(Error::InvalidValue(
+                "« ints » n'est pas un type d'écriture".into(),
+            )),
+            Self::Utf8 | Self::Utf16 => Ok(Needle::parse(self, input)?.bytes),
+            Self::Bytes => {
+                let n = Needle::parse(self, input)?;
+                if n.mask.iter().any(|m| !m) {
+                    return Err(Error::InvalidValue(
+                        "les jokers ne sont pas permis à l'écriture".into(),
+                    ));
+                }
+                Ok(n.bytes)
+            }
+        }
+    }
+
+    /// Met en forme des octets lus selon ce type.
+    pub fn format(self, bytes: &[u8]) -> String {
+        match self {
+            Self::Num(t) => Value::from_bytes(t, bytes)
+                .map(|v| v.to_string())
+                .unwrap_or_else(|_| "?".into()),
+            Self::AllInts => "?".into(),
+            Self::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
+            Self::Utf16 => {
+                let units: Vec<u16> = bytes
+                    .chunks_exact(2)
+                    .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                    .collect();
+                String::from_utf16_lossy(&units)
+            }
+            Self::Bytes => bytes
+                .iter()
+                .map(|b| format!("{b:02X}"))
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
+    }
+}
+
+impl fmt::Display for ScanType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Motif d'octets recherché (chaîne ou suite d'octets), avec masque de jokers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Needle {
+    pub bytes: Vec<u8>,
+    /// `true` = l'octet doit correspondre ; `false` = joker.
+    pub mask: Vec<bool>,
+}
+
+impl Needle {
+    /// Construit selon le type (`Utf8`, `Utf16` ou `Bytes`).
+    pub fn parse(ty: ScanType, input: &str) -> Result<Self> {
+        let needle = match ty {
+            ScanType::Utf8 => Self::exact(input.as_bytes().to_vec()),
+            ScanType::Utf16 => {
+                Self::exact(input.encode_utf16().flat_map(|u| u.to_le_bytes()).collect())
+            }
+            ScanType::Bytes => Self::from_hex(input)?,
+            _ => {
+                return Err(Error::InvalidValue(format!(
+                    "le type {ty} n'est pas un motif d'octets"
+                )))
+            }
+        };
+        if needle.bytes.is_empty() {
+            return Err(Error::InvalidValue("saisie vide".into()));
+        }
+        Ok(needle)
+    }
+
+    fn exact(bytes: Vec<u8>) -> Self {
+        let mask = vec![true; bytes.len()];
+        Self { bytes, mask }
+    }
+
+    /// `48 8B ?? 89` : octets hexadécimaux séparés par des espaces, `?`/`??` = joker.
+    pub fn from_hex(s: &str) -> Result<Self> {
+        let mut bytes = Vec::new();
+        let mut mask = Vec::new();
+        for tok in s.split_whitespace() {
+            if tok == "?" || tok == "??" {
+                bytes.push(0);
+                mask.push(false);
+                continue;
+            }
+            let t = tok
+                .strip_prefix("0x")
+                .or_else(|| tok.strip_prefix("0X"))
+                .unwrap_or(tok);
+            if t.is_empty() || t.len() > 2 {
+                return Err(Error::InvalidValue(format!("octet invalide : « {tok} »")));
+            }
+            let b = u8::from_str_radix(t, 16)
+                .map_err(|_| Error::InvalidValue(format!("octet invalide : « {tok} »")))?;
+            bytes.push(b);
+            mask.push(true);
+        }
+        if bytes.is_empty() {
+            return Err(Error::InvalidValue("saisie vide".into()));
+        }
+        Ok(Self { bytes, mask })
+    }
+
+    pub fn len(&self) -> usize {
+        self.bytes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.bytes.is_empty()
+    }
+
+    /// Vrai si `data` (au moins `len()` octets) correspond au motif.
+    pub fn matches(&self, data: &[u8]) -> bool {
+        data.len() >= self.bytes.len()
+            && self
+                .bytes
+                .iter()
+                .zip(&self.mask)
+                .zip(data)
+                .all(|((b, m), d)| !m || b == d)
+    }
+}
+
+/// Tolérance des flottants : intervalle `[bas, haut[` des valeurs qui valent
+/// la saisie, comme Cheat Engine.
+///
+/// Règle : soit `d` le nombre de décimales saisies (chiffres après le point,
+/// moins l'exposant éventuel, minimum 0). Une valeur `x` correspond si elle
+/// s'arrondit à la saisie à `d` décimales, c'est-à-dire
+/// `saisie - 0.5·10^-d <= x < saisie + 0.5·10^-d`.
+/// Exemples : `1.5` -> `[1.45, 1.55[` ; `3` -> `[2.5, 3.5[` ; `0.25` -> `[0.245, 0.255[`.
+/// Pour `f32`, les bornes sont d'abord arrondies en `f32` (donc `1.55f32` est exclu).
+pub fn float_match_range(ty: ValueType, input: &str) -> Result<(f64, f64)> {
+    let v = Value::parse(ty, input)?;
+    let s = input.trim();
+    let (mantissa, exp) = match s.split_once(['e', 'E']) {
+        Some((m, e)) => (m, e.parse::<i32>().unwrap_or(0)),
+        None => (s, 0),
+    };
+    let frac = mantissa.split_once('.').map_or(0, |(_, f)| f.len()) as i32;
+    let d = (frac - exp).clamp(0, 300);
+    let scale = 10f64.powi(d);
+    let x = match v {
+        Value::F32(f) => f as f64,
+        Value::F64(f) => f,
+        _ => return Err(Error::InvalidValue("pas un flottant".into())),
+    };
+    let n = (x * scale).round();
+    let (mut lo, mut hi) = (
+        (2.0 * n - 1.0) / (2.0 * scale),
+        (2.0 * n + 1.0) / (2.0 * scale),
+    );
+    if ty == ValueType::F32 {
+        lo = (lo as f32) as f64;
+        hi = (hi as f32) as f64;
+    }
+    Ok((lo, hi))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -355,5 +577,65 @@ mod tests {
         assert_eq!(Value::I32(-3).to_string(), "-3");
         assert_eq!(Value::F32(1.5).to_string(), "1.5");
         assert_eq!(ValueType::F32.to_string(), "f32");
+    }
+
+    #[test]
+    fn scan_type_parse_and_format() {
+        assert_eq!(
+            ScanType::parse("i32").unwrap(),
+            ScanType::Num(ValueType::I32)
+        );
+        assert_eq!(ScanType::parse("UTF16").unwrap(), ScanType::Utf16);
+        assert_eq!(ScanType::parse("ints").unwrap(), ScanType::AllInts);
+        assert_eq!(ScanType::parse("bytes").unwrap(), ScanType::Bytes);
+        assert!(ScanType::parse("zzz").is_err());
+        assert_eq!(ScanType::Utf8.format(b"Hero"), "Hero");
+        let u16b = ScanType::Utf16.encode("Hi").unwrap();
+        assert_eq!(u16b, vec![b'H', 0, b'i', 0]);
+        assert_eq!(ScanType::Utf16.format(&u16b), "Hi");
+        assert_eq!(ScanType::Bytes.format(&[0x48, 0x8B]), "48 8B");
+        assert_eq!(
+            ScanType::Num(ValueType::I32).encode("5").unwrap(),
+            vec![5, 0, 0, 0]
+        );
+        assert!(ScanType::Bytes.encode("48 ??").is_err());
+    }
+
+    #[test]
+    fn needle_wildcards() {
+        let n = Needle::parse(ScanType::Bytes, "48 8B ?? 89").unwrap();
+        assert_eq!(n.len(), 4);
+        assert!(n.matches(&[0x48, 0x8B, 0x00, 0x89]));
+        assert!(n.matches(&[0x48, 0x8B, 0xFF, 0x89, 0x12]));
+        assert!(!n.matches(&[0x48, 0x8B, 0xFF, 0x88]));
+        assert!(!n.matches(&[0x48, 0x8B]));
+        assert!(Needle::parse(ScanType::Bytes, "").is_err());
+        assert!(Needle::parse(ScanType::Bytes, "GG").is_err());
+        assert!(Needle::parse(ScanType::Bytes, "123").is_err());
+        assert!(Needle::parse(ScanType::Utf8, "").is_err());
+        assert!(Needle::parse(ScanType::AllInts, "1").is_err());
+    }
+
+    #[test]
+    fn float_tolerance_rule() {
+        let (lo, hi) = float_match_range(ValueType::F64, "1.5").unwrap();
+        assert!((lo - 1.45).abs() < 1e-12 && (hi - 1.55).abs() < 1e-12);
+        let ok = |s: &str, x: f32| {
+            let (lo, hi) = float_match_range(ValueType::F32, s).unwrap();
+            (x as f64) >= lo && (x as f64) < hi
+        };
+        assert!(ok("1.5", 1.5));
+        assert!(ok("1.5", 1.45)); // borne basse incluse
+        assert!(ok("1.5", 1.549));
+        assert!(!ok("1.5", 1.55)); // borne haute exclue
+        assert!(!ok("1.5", 1.44));
+        assert!(ok("3", 2.5));
+        assert!(!ok("3", 3.5));
+        assert!(ok("0.25", 0.2549));
+        assert!(!ok("0.25", 0.26));
+        assert!(ok("-1.5", -1.5));
+        assert!(!ok("-1.5", -1.56));
+        assert!(ok("1e-2", 0.0104));
+        assert!(!ok("1.5", f32::NAN));
     }
 }

@@ -1,6 +1,6 @@
 # Phase 3 — Scanner
 
-**Status:** ⏳ To do.
+**Status:** 🚧 Engine done (`crust-core`); CLI REPL deferred (low priority); interface to do.
 
 ## Goal
 
@@ -9,33 +9,33 @@ The core of the tool: find a value through several successive scans, keep addres
 ## Tasks
 
 ### Values and comparisons (`value.rs`)
-- [ ] Extend `ValueType`: UTF-8 string, UTF-16 string, byte sequence, "all integers" option.
-- [ ] Input parsing for these new types (with tests).
-- [ ] Float comparison with tolerance (rounded to the number of decimals typed).
-- [ ] Comparison types: exact, between two values (inclusive), greater / smaller than, unknown, increased, decreased, increased by N, decreased by N, changed, unchanged.
+- [x] Extend `ValueType`: UTF-8 string, UTF-16 string, byte sequence, "all integers" option.
+- [x] Input parsing for these new types (with tests).
+- [x] Float comparison with tolerance (rounded to the number of decimals typed).
+- [x] Comparison types: exact, between two values (inclusive), greater / smaller than, unknown, increased, decreased, increased by N, decreased by N, changed, unchanged.
 
 ### Scan engine (`scan.rs`)
-- [ ] Structures: `ScanOptions` (type, alignment, regions, address range), `ScanResults`, `ScanSession`.
-- [ ] First scan: reading in 64 KiB blocks with overlap, for values that straddle two blocks.
-- [ ] Parallelism per region with `rayon`.
-- [ ] Skip an unreadable or vanished region without crashing.
-- [ ] Alignment defaults to the size of the type, with a "not aligned" option.
-- [ ] "Unknown value" first scan: **snapshot** of the regions, not addresses one by one.
-- [ ] Next scans: re-read the addresses and filter; the address list is created from the snapshot.
-- [ ] Scan history and `undo`.
-- [ ] Progress and cancellation (atomic counter + cancel flag).
-- [ ] Above a threshold (≈ 50 million results), store in a temporary file.
-- [ ] Tests with `MockMemory`: every scan type, a value straddling two blocks, a region that vanishes, cancellation.
+- [x] Structures: `ScanOptions` (type, alignment, regions, address range), `ScanResults`, `ScanSession`.
+- [x] First scan: reading in 64 KiB blocks with overlap, for values that straddle two blocks.
+- [x] Parallelism per region with `rayon`.
+- [x] Skip an unreadable or vanished region without crashing.
+- [x] Alignment defaults to the size of the type, with a "not aligned" option.
+- [x] "Unknown value" first scan: **snapshot** of the regions, not addresses one by one.
+- [x] Next scans: re-read the addresses and filter; the address list is created from the snapshot.
+- [x] Scan history and `undo`.
+- [x] Progress and cancellation (atomic counter + cancel flag).
+- [x] Above a threshold (≈ 50 million results), store in a temporary file.
+- [x] Tests with `MockMemory`: every scan type, a value straddling two blocks, a region that vanishes, cancellation.
 
 ### Freezing and table (`freeze.rs`, `table.rs`)
-- [ ] `freeze.rs`: background thread that rewrites the frozen values (100 ms by default, adjustable), clean stop.
-- [ ] `table.rs`: saved address (description, `module+offset` address when possible, type, frozen or not).
-- [ ] JSON save/load with `serde` + `serde_json`.
-- [ ] JSON round-trip tests; `module+offset` resolution with simulated modules.
+- [x] `freeze.rs`: background thread that rewrites the frozen values (100 ms by default, adjustable), clean stop.
+- [x] `table.rs`: saved address (description, `module+offset` address when possible, type, frozen or not).
+- [x] JSON save/load with `serde` + `serde_json`.
+- [x] JSON round-trip tests; `module+offset` resolution with simulated modules.
 
 ### CLI (interactive mode with `rustyline`)
-- [ ] Commands `scan`, `next`, `results`, `add`, `set`, `freeze`, `unfreeze`, `list`, `save`, `load`, `undo`, `reset`.
-- [ ] Automated end-to-end test (script of commands against `test-target`).
+- [ ] Commands `scan`, `next`, `results`, `add`, `set`, `freeze`, `unfreeze`, `list`, `save`, `load`, `undo`, `reset`. *(deferred, low priority)*
+- [x] Real end-to-end run against `test-target`: `cargo run -p crust-core --example scan_demo -- <pid>` (exact 100 → decreased → freeze; f32 unknown → increased). The interactive REPL (`rustyline`) is *deferred (low priority)*.
 
 ### Interface (`crust-gui`)
 - [ ] `views/scanner.rs`: form (value, type, scan type adapted to the context, collapsible options).

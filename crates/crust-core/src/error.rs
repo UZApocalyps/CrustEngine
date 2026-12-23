@@ -36,6 +36,14 @@ pub enum Error {
     InvalidAddress(String),
     #[error("type inconnu : {0}")]
     UnknownType(String),
+    #[error("scan annulé")]
+    Cancelled,
+    #[error("scan invalide : {0}")]
+    InvalidScan(String),
+    #[error("erreur de fichier : {0}")]
+    Io(#[from] std::io::Error),
+    #[error("fichier invalide : {0}")]
+    InvalidFile(String),
     #[error("plateforme non supportée : seul Windows est géré")]
     Unsupported,
 }
