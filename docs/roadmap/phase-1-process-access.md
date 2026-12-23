@@ -1,6 +1,6 @@
 # Phase 1 — Process access
 
-**Status:** ✅ Implemented — waiting for approval (manual test procedure below).
+**Status:** ✅ Implemented and validated (manual test procedure below).
 
 ## Goal
 

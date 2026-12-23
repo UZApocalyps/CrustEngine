@@ -44,11 +44,11 @@ The project moves forward **phase by phase**. We only go to the next phase after
 
 | Phase | Content | Status | Documentation |
 |---|---|---|---|
-| 1 | Process access (library + CLI) | ✅ Done, waiting for approval | [phase 1](docs/roadmap/phase-1-process-access.md) |
+| 1 | Process access (library + CLI) | ✅ Done, validated | [phase 1](docs/roadmap/phase-1-process-access.md) |
 | 2 | UI foundations (Rune) | ✅ Done | [phase 2](docs/roadmap/phase-2-ui-foundations.md) |
-| 3 | Scanner | ✅ Done, waiting for approval | [phase 3](docs/roadmap/phase-3-scanner.md) |
-| 4 | Memory viewer | ✅ Done, waiting for approval | [phase 4](docs/roadmap/phase-4-memory-viewer.md) |
-| 5 | Pointers | ✅ Done, waiting for approval | [phase 5](docs/roadmap/phase-5-pointers.md) |
+| 3 | Scanner | ✅ Done, validated | [phase 3](docs/roadmap/phase-3-scanner.md) |
+| 4 | Memory viewer | ✅ Done, validated | [phase 4](docs/roadmap/phase-4-memory-viewer.md) |
+| 5 | Pointers | ✅ Done, validated | [phase 5](docs/roadmap/phase-5-pointers.md) |
 | 6 | Advanced tools (AOB, disassembler, debugging, patching) | ⏳ To do | [phase 6](docs/roadmap/phase-6-advanced-tools.md) |
 | 7 | Scripts (optional) | ⏳ To do | [phase 7](docs/roadmap/phase-7-scripts.md) |
 

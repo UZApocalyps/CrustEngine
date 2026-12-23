@@ -1,6 +1,6 @@
 # Phase 4 — Memory viewer
 
-**Status:** ✅ Implemented (awaiting approval). Screenshots below and in [`docs/screens/`](../screens/).
+**Status:** ✅ Implemented and validated. Screenshots below and in [`docs/screens/`](../screens/).
 
 ## Goal
 

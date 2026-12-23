@@ -1,6 +1,6 @@
 # Phase 2 — UI foundations (Rune)
 
-**Status:** ✅ Implemented (awaiting approval). Screenshots in [`docs/screens/`](../screens/).
+**Status:** ✅ Implemented and validated. Screenshots in [`docs/screens/`](../screens/).
 
 ## Goal
 

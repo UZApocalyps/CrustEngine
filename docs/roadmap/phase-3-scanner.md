@@ -1,6 +1,6 @@
 # Phase 3 — Scanner
 
-**Status:** ✅ Implemented (awaiting approval): engine (`crust-core`) and interface (`crust-gui`). The CLI REPL is deferred (low priority). Screenshots below and in [`docs/screens/`](../screens/).
+**Status:** ✅ Implemented and validated: engine (`crust-core`) and interface (`crust-gui`). The CLI REPL is deferred (low priority). Screenshots below and in [`docs/screens/`](../screens/).
 
 ## Goal
 
