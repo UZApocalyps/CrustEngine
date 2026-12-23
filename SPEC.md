@@ -1,4 +1,4 @@
-# memscan — Scanner de mémoire en Rust (équivalent de Cheat Engine)
+# CrustEngine — Scanner de mémoire en Rust (équivalent de Cheat Engine)
 
 ## 1. Objectif
 
@@ -43,11 +43,11 @@ Le projet sert à **apprendre** (Rust, API Windows, mémoire des programmes, ré
 ## 3. Architecture (workspace Cargo)
 
 ```
-memscan/
+CrustEngine/
 ├── Cargo.toml            # workspace
 ├── SPEC.md               # ce fichier
 ├── crates/
-│   ├── memscan-core/     # bibliothèque : toute la logique
+│   ├── crust-core/       # bibliothèque : toute la logique
 │   │   └── src/
 │   │       ├── lib.rs
 │   │       ├── platform/
@@ -61,8 +61,8 @@ memscan/
 │   │       ├── pointer.rs        # phase 4
 │   │       ├── aob.rs            # phase 5
 │   │       └── table.rs          # sauvegarde/chargement des adresses gardées
-│   ├── memscan-cli/      # binaire en ligne de commande
-│   ├── memscan-gui/      # binaire interface egui (phase 3)
+│   ├── crust-cli/        # binaire en ligne de commande
+│   ├── crust-gui/        # binaire interface egui (phase 3)
 │   └── test-target/      # petit programme cible pour les tests manuels
 ```
 
