@@ -1,0 +1,4 @@
+[toolchain]
+# Rune (interface graphique) exige Rust 1.99.1 à la révision épinglée.
+channel = "1.99.1"
+components = ["clippy", "rustfmt"]
