@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="CrustEngine">
+  <!-- CrustEngine : strates de memoire traversees par une ligne de scan -->
+  <defs>
+    <linearGradient id="lg-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232327"/><stop offset="1" stop-color="#060607"/></linearGradient>
+    <linearGradient id="lg-edge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset=".25" stop-color="#ffffff" stop-opacity=".04"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="lg-halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#36f1cd" stop-opacity=".35"/><stop offset="1" stop-color="#36f1cd" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lg-s1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3c3c43"/><stop offset="1" stop-color="#2a2a30"/></linearGradient>
+    <linearGradient id="lg-s2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1a1e"/><stop offset="1" stop-color="#101013"/></linearGradient>
+    <linearGradient id="lg-s3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b06a42"/><stop offset="1" stop-color="#7a4528"/></linearGradient>
+    <linearGradient id="lg-ac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#36f1cd"/><stop offset="1" stop-color="#0fb5a8"/></linearGradient>
+    <clipPath id="lg-clip"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+    <filter id="lg-glow" x="-100%" y="-20%" width="300%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <g>
+    <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#lg-bg)"/>
+    <circle cx="320" cy="256" r="210" fill="url(#lg-halo)" clip-path="url(#lg-clip)"/>
+    <!-- strates -->
+    <rect x="92" y="316" width="328" height="64" rx="28" fill="url(#lg-s3)"/>
+    <rect x="92" y="130" width="328" height="64" rx="28" fill="url(#lg-s1)"/>
+    <rect x="92" y="216" width="328" height="80" rx="32" fill="url(#lg-s2)" stroke="#ffffff" stroke-opacity=".08" stroke-width="2"/>
+    <!-- cellules (octets) revelees par le scan -->
+    <g fill="url(#lg-ac)">
+      <rect x="116" y="240" width="32" height="32" rx="9"/>
+      <rect x="160" y="240" width="32" height="32" rx="9" opacity=".85"/>
+      <rect x="204" y="240" width="32" height="32" rx="9" opacity=".7"/>
+      <rect x="248" y="240" width="32" height="32" rx="9" opacity=".95"/>
+    </g>
+    <g fill="#ffffff" fill-opacity=".1">
+      <rect x="352" y="240" width="32" height="32" rx="9"/>
+    </g>
+    <!-- ligne de scan -->
+    <rect x="311" y="96" width="14" height="320" rx="7" fill="#36f1cd" opacity=".7" filter="url(#lg-glow)"/>
+    <rect x="315" y="96" width="6" height="320" rx="3" fill="url(#lg-ac)"/>
+    <rect x="33" y="33" width="446" height="446" rx="111" fill="none" stroke="url(#lg-edge)" stroke-width="2"/>
+  </g>
+</svg>
