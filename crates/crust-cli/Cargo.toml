@@ -1,0 +1,13 @@
+[package]
+name = "crust-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "crust"
+path = "src/main.rs"
+
+[dependencies]
+crust-core = { path = "../crust-core" }
+clap.workspace = true
+anyhow.workspace = true

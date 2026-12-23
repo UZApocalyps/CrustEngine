@@ -1,0 +1,8 @@
+[package]
+name = "test-target"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "test-target"
+path = "src/main.rs"
