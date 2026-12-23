@@ -125,7 +125,7 @@ fn fmt_offset(o: i64) -> String {
 }
 
 fn needs_quotes(name: &str) -> bool {
-    name.is_empty() || name.contains(['+', '-', '>', '"', '→']) || name.trim() != name
+    name.is_empty() || name.contains("->") || name.contains(['+', '"', '→']) || name.trim() != name
 }
 
 impl fmt::Display for PointerPath {
@@ -998,7 +998,7 @@ mod tests {
         let s = p.to_string();
         assert_eq!(s, "\"test-target.exe\"+0x1234 -> +0x10 -> -0x8 -> +0x0");
         assert_eq!(PointerPath::parse(&s).unwrap(), p);
-        assert_eq!(p.short(), "\"test-target.exe\"+0x1234 → 10 → -8 → 0");
+        assert_eq!(p.short(), "test-target.exe+0x1234 → 10 → -8 → 0");
         assert_eq!(PointerPath::parse(&p.short()).unwrap(), p);
         // Sans guillemets, flèche unicode, décalages sans 0x.
         let q = PointerPath::parse("game.exe+1A2B → 10 → 8").unwrap();

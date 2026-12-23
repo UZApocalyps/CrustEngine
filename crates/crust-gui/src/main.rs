@@ -9,6 +9,7 @@
 mod app;
 mod demo;
 mod hexview;
+mod pointers;
 mod saved;
 mod scanner;
 mod scenes;

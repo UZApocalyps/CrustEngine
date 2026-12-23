@@ -5,7 +5,7 @@ use crate::app::{relaunch_as_admin, thousands, App, Nav, NoticeKind};
 use crate::scanner::human_duration;
 use crate::theme::{layout, motion, radius, space, type_, Theme};
 use crate::views::{
-    memory, memory_rw, modules, process_picker, regions, saved_addresses, scanner, Screen,
+    memory, memory_rw, modules, pointers, process_picker, regions, saved_addresses, scanner, Screen,
 };
 use crate::widgets::{self, icons, keycap, logo};
 use crust_core::scan::ScanStage;
@@ -60,7 +60,7 @@ pub fn on_key_preview(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
             s.open_picker(tx);
             true
         }
-        Key::Command(c @ ('1' | '2' | '3' | '4' | '5')) if !s.picker.open => {
+        Key::Command(c @ ('1' | '2' | '3' | '4' | '5' | '6')) if !s.picker.open => {
             let i = (*c as usize) - ('1' as usize);
             s.nav = Nav::ALL[i];
             true
@@ -96,6 +96,14 @@ pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
         }
         Key::Enter if s.nav == Nav::Scanner && s.target.is_some() => {
             s.start_scan(tx);
+            true
+        }
+        Key::Escape if s.pointers.is_running() => {
+            s.cancel_pointer_task();
+            true
+        }
+        Key::Enter if s.nav == Nav::Pointers && s.target.is_some() => {
+            s.start_pointer_scan(tx);
             true
         }
         Key::Escape if s.scanner.is_running() => {
@@ -173,7 +181,7 @@ fn sidebar(s: &App, t: &Theme, k: &Kit) -> El {
                         .pt(6.0)
                         .items_center()
                         .justify_between()
-                        .child(text("v0.1 · phase 4").font(type_::caption()).color(t.faint))
+                        .child(text("v0.1 · phase 5").font(type_::caption()).color(t.faint))
                         .child(text(source_label(s)).font(type_::caption()).color(t.faint)),
                 ),
         )
@@ -293,6 +301,7 @@ fn nav_icon(n: Nav) -> &'static rune::Icon {
         Nav::Regions => &icons::REGIONS,
         Nav::Memory => &icons::MEMORY,
         Nav::Hex => &crate::widgets::hex_view::HEX_ICON,
+        Nav::Pointers => &pointers::POINTER_ICON,
     }
 }
 
@@ -318,6 +327,10 @@ fn nav_row(s: &App, t: &Theme, n: Nav) -> El {
         Nav::Regions if !s.regions.all.is_empty() => Some(s.regions.shown.len().to_string()),
         Nav::Memory if s.memory.watching.is_some() => Some("●".into()),
         Nav::Hex if s.hex.open => Some("●".into()),
+        Nav::Pointers if s.pointers.is_running() => Some("●".into()),
+        Nav::Pointers if s.pointers.results.is_some() => {
+            Some(compact_count(s.pointers.count() as u64))
+        }
         _ => None,
     };
     let fg = if active { t.text } else { t.muted };
@@ -382,6 +395,7 @@ fn main_area(s: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
         (Some(_), Nav::Regions) => regions::screen(s, t, k),
         (Some(_), Nav::Memory) => memory_rw::screen(s, t, k, layer),
         (Some(_), Nav::Hex) => memory::screen(s, t, k),
+        (Some(_), Nav::Pointers) => pointers::screen(s, t, k, layer),
     };
     let header = row()
         .key("header")
@@ -539,7 +553,7 @@ fn status_bar(s: &App, t: &Theme) -> El {
         )
         .children(scan_info)
         .child(hint(&["Ctrl", "O"], "Processus"))
-        .child(hint(&["Ctrl", "1-5"], "Outils"))
+        .child(hint(&["Ctrl", "1-6"], "Outils"))
         .child(hint(&["F5"], "Rafraîchir"))
 }
 

@@ -19,7 +19,8 @@ CrustEngine is a tool that lets you:
 - attach to a running program;
 - search for values in its memory and narrow down the results scan after scan;
 - read, change and "freeze" (lock) values;
-- later: follow pointers, search for byte patterns and disassemble code.
+- find pointer chains that lead to a value, so it can be found again after the program restarts;
+- later: search for byte patterns and disassemble code.
 
 It is the equivalent of Cheat Engine, but with a modern, smooth and pleasant interface, built with [Rune](https://github.com/anomalyco/rune), a native UI framework for Rust.
 
@@ -47,7 +48,7 @@ The project moves forward **phase by phase**. We only go to the next phase after
 | 2 | UI foundations (Rune) | ✅ Done | [phase 2](docs/roadmap/phase-2-ui-foundations.md) |
 | 3 | Scanner | ✅ Done, waiting for approval | [phase 3](docs/roadmap/phase-3-scanner.md) |
 | 4 | Memory viewer | ✅ Done, waiting for approval | [phase 4](docs/roadmap/phase-4-memory-viewer.md) |
-| 5 | Pointers | ⏳ To do | [phase 5](docs/roadmap/phase-5-pointers.md) |
+| 5 | Pointers | ✅ Done, waiting for approval | [phase 5](docs/roadmap/phase-5-pointers.md) |
 | 6 | Advanced tools (AOB, disassembler, debugging, patching) | ⏳ To do | [phase 6](docs/roadmap/phase-6-advanced-tools.md) |
 | 7 | Scripts (optional) | ⏳ To do | [phase 7](docs/roadmap/phase-7-scripts.md) |
 
@@ -97,6 +98,18 @@ cargo run -p crust-cli -- read test-target 0x1F2A3B4C i32
 
 # Set it to 999
 cargo run -p crust-cli -- write test-target 0x1F2A3B4C i32 999
+```
+
+Pointers (phase 5):
+
+```powershell
+# Pointer chains to the health, saved to a JSON file
+cargo run -p crust-cli -- ptrscan test-target 0x1F2A3B4C --depth 5 --max-offset 0x1000 -o ptrs.json
+# After restarting test-target: keep the chains that still reach the new address (or value)
+cargo run -p crust-cli -- ptrfilter test-target ptrs.json --address 0x2B3C4D5E
+cargo run -p crust-cli -- ptrfilter test-target ptrs.json --value 100 --type i32
+# Resolve a chain level by level
+cargo run -p crust-cli -- ptrread test-target '"test-target.exe"+0x30200 -> +0x0 -> +0x18 -> +0x0'
 ```
 
 Accepted types: `u8 i8 u16 i16 u32 i32 u64 i64 f32 f64`. The binary is called `crust`; after `cargo build`, you can find it in `target\debug\crust.exe`.

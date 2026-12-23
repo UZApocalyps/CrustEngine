@@ -34,6 +34,15 @@ pub fn address_menu(s: &App, k: &Kit, trigger: El, layer: &mut Vec<El>) -> El {
                 }),
         )
         .item(
+            MenuItem::new("Rechercher les pointeurs")
+                .key("menu-find-pointers")
+                .icon(&crate::views::pointers::POINTER_ICON)
+                .on_select_tx(move |s: &mut App, _tx: &mut Tx| {
+                    s.hex.menu = None;
+                    s.pointers_search_from(addr);
+                }),
+        )
+        .item(
             MenuItem::new("Copier l'adresse")
                 .key("menu-copy-address")
                 .on_select_tx(move |s: &mut App, tx: &mut Tx| {
