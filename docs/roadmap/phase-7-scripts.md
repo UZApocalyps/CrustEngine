@@ -1,52 +1,52 @@
-# Phase 7 — Scripts (optionnel)
+# Phase 7 — Scripts (optional)
 
-**Statut :** ⏳ À faire (optionnelle).
+**Status:** ⏳ To do (optional).
 
-## Objectif
+## Goal
 
-Automatiser avec des scripts Rhai : lire/écrire de la mémoire, chercher des motifs, activer des fonctions, avec un éditeur intégré à l'interface.
+Automate with Rhai scripts: read/write memory, search for patterns, switch features on, with an editor built into the interface.
 
-On utilise **Rhai** et non le langage de script « rune », pour ne pas confondre avec le framework d'interface Rune.
+We use **Rhai** and not the "rune" scripting language, to avoid confusion with the Rune interface framework.
 
-## Tâches
+## Tasks
 
-### Moteur de script (`crust-core`)
-- [ ] Module `script.rs` : moteur Rhai avec limites (nombre d'opérations, profondeur) pour éviter les boucles infinies.
-- [ ] Fonctions exposées : `read_i32(addr)`, `write_i32(addr, v)`, autres types (`u8` … `f64`), `aob_scan(pattern)`, `module_base(name)`, `sleep(ms)`, `log(msg)`.
-- [ ] Les scripts passent par le trait `ProcessMemory` (donc testables avec `MockMemory`).
-- [ ] Exécution dans un thread de fond, avec annulation.
-- [ ] Erreurs de script avec ligne et message en français.
-- [ ] Tests : scripts d'exemple contre `MockMemory`.
+### Script engine (`crust-core`)
+- [ ] `script.rs` module: Rhai engine with limits (number of operations, depth) to avoid infinite loops.
+- [ ] Exposed functions: `read_i32(addr)`, `write_i32(addr, v)`, other types (`u8` … `f64`), `aob_scan(pattern)`, `module_base(name)`, `sleep(ms)`, `log(msg)`.
+- [ ] Scripts go through the `ProcessMemory` trait (so they can be tested with `MockMemory`).
+- [ ] Run in a background thread, with cancellation.
+- [ ] Script errors with line and message in French.
+- [ ] Tests: example scripts against `MockMemory`.
 
-### Intégration à la table
-- [ ] `table.rs` : scripts nommés dans la table JSON (activables/désactivables).
-- [ ] Activer = lancer, désactiver = arrêter proprement.
-- [ ] Tests d'aller-retour JSON.
+### Table integration
+- [ ] `table.rs`: named scripts in the JSON table (can be enabled/disabled).
+- [ ] Enable = start, disable = stop cleanly.
+- [ ] JSON round-trip tests.
 
 ### Interface
-- [ ] `views/scripts.rs` : liste des scripts avec interrupteur d'activation.
-- [ ] Éditeur de code de `rune-kit` : coloration, numéros de ligne, sauvegarde.
-- [ ] Console de sortie (`log`, erreurs).
-- [ ] Raccourci pour lancer/arrêter un script.
-- [ ] Scènes de démonstration et captures dans `docs/screens/`.
+- [ ] `views/scripts.rs`: list of scripts with an enable switch.
+- [ ] Code editor from `rune-kit`: highlighting, line numbers, saving.
+- [ ] Output console (`log`, errors).
+- [ ] Shortcut to start/stop a script.
+- [ ] Demo scenes and screenshots in `docs/screens/`.
 
 ### CLI
-- [ ] Commande `crust run script.rhai --target <PID|NOM>`.
+- [ ] `crust run script.rhai --target <PID|NAME>` command.
 
-## Critère d'acceptation
+## Acceptance criterion
 
-Un script Rhai qui gèle la vie de `test-target` à 100 s'active et se désactive depuis l'interface, est sauvegardé dans la table, et se recharge correctement.
+A Rhai script that freezes the health of `test-target` at 100 can be enabled and disabled from the interface, is saved in the table, and reloads correctly.
 
-## Notions à apprendre
+## Concepts to learn
 
-- **Rhai** : petit langage de script pour Rust, simple à embarquer.
-- **Fonction native exposée** : fonction Rust que le script peut appeler.
-- **Limites du moteur** : protection contre un script qui ne finit jamais.
-- **Composant éditeur de code** (`rune-kit`) : zone de texte avec coloration.
+- **Rhai**: a small scripting language for Rust, easy to embed.
+- **Exposed native function**: a Rust function that the script can call.
+- **Engine limits**: protection against a script that never ends.
+- **Code editor component** (`rune-kit`): a text area with highlighting.
 
-## Risques et points d'attention
+## Risks and points of attention
 
-- Un script a un pouvoir d'écriture mémoire : ne charger que des scripts de confiance, et le dire dans l'interface.
-- Une boucle infinie ne doit jamais bloquer l'interface.
-- Garder l'API de script petite et stable : elle devient un contrat.
-- Phase optionnelle : ne la lancer qu'après validation des précédentes.
+- A script can write to memory: only load trusted scripts, and say so in the interface.
+- An infinite loop must never block the interface.
+- Keep the script API small and stable: it becomes a contract.
+- Optional phase: only start it after the previous ones are approved.

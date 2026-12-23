@@ -1,31 +1,31 @@
-# Documentation de CrustEngine
+# CrustEngine documentation
 
-Point de départ pour comprendre et faire avancer le projet. La [spécification](../SPEC.md) fait foi ; ces pages la détaillent.
+The starting point to understand the project and move it forward. The [specification](../SPEC.md) (in French) is the reference; these pages give more detail.
 
-## Comprendre le projet
+## Understand the project
 
-| Page | Pour quoi faire |
+| Page | What it is for |
 |---|---|
-| [Architecture](architecture.md) | Comment le code est organisé (crates, trait `ProcessMemory`, règle `unsafe`, flux de données). |
-| [Guide d'interface](interface.md) | Principes de conception de l'interface Rune. |
-| [Glossaire](glossaire.md) | Les mots techniques (handle, PID, AOB, WOW64…) expliqués simplement. |
+| [Architecture](architecture.md) | How the code is organized (crates, the `ProcessMemory` trait, the `unsafe` rule, data flow). |
+| [Interface guide](interface.md) | Design principles of the Rune interface. |
+| [Glossary](glossary.md) | The technical words (handle, PID, AOB, WOW64…) explained simply. |
 
-## Feuille de route
+## Roadmap
 
-On avance phase par phase, avec une validation à la fin de chacune.
+We move forward phase by phase, with an approval at the end of each one.
 
-1. [Phase 1 — Accès au processus](roadmap/phase-1-acces-processus.md) (terminée, en attente de validation)
-2. [Phase 2 — Fondations de l'interface](roadmap/phase-2-interface.md)
+1. [Phase 1 — Process access](roadmap/phase-1-process-access.md) (done, waiting for approval)
+2. [Phase 2 — UI foundations](roadmap/phase-2-ui-foundations.md)
 3. [Phase 3 — Scanner](roadmap/phase-3-scanner.md)
-4. [Phase 4 — Visionneuse mémoire](roadmap/phase-4-visionneuse-memoire.md)
-5. [Phase 5 — Pointeurs](roadmap/phase-5-pointeurs.md)
-6. [Phase 6 — Outils avancés](roadmap/phase-6-outils-avances.md)
+4. [Phase 4 — Memory viewer](roadmap/phase-4-memory-viewer.md)
+5. [Phase 5 — Pointers](roadmap/phase-5-pointers.md)
+6. [Phase 6 — Advanced tools](roadmap/phase-6-advanced-tools.md)
 7. [Phase 7 — Scripts](roadmap/phase-7-scripts.md)
 
-## Contribuer
+## Contributing
 
-Voir [CONTRIBUTING.md](../CONTRIBUTING.md).
+See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
-## Captures d'écran
+## Screenshots
 
-Les captures des écrans de l'interface seront déposées dans `docs/screens/` à la fin de chaque phase qui touche l'interface.
+Screenshots of the interface screens will be placed in `docs/screens/` at the end of each phase that touches the interface.

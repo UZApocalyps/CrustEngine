@@ -1,73 +1,73 @@
 # Phase 3 — Scanner
 
-**Statut :** ⏳ À faire.
+**Status:** ⏳ To do.
 
-## Objectif
+## Goal
 
-Le cœur de l'outil : trouver une valeur en plusieurs scans successifs, garder des adresses, les modifier et les geler. Logique dans `crust-core`, interface dans `crust-gui`, commandes équivalentes dans la CLI.
+The core of the tool: find a value through several successive scans, keep addresses, change them and freeze them. Logic in `crust-core`, interface in `crust-gui`, equivalent commands in the CLI.
 
-## Tâches
+## Tasks
 
-### Valeurs et comparaisons (`value.rs`)
-- [ ] Étendre `ValueType` : chaîne UTF-8, chaîne UTF-16, suite d'octets, option « tous les entiers ».
-- [ ] Analyse de la saisie pour ces nouveaux types (avec tests).
-- [ ] Comparaison des flottants avec tolérance (arrondi au nombre de décimales saisies).
-- [ ] Types de comparaison : exact, entre deux valeurs (inclus), plus grand / plus petit que, inconnue, a augmenté, a diminué, a augmenté de N, a diminué de N, a changé, inchangée.
+### Values and comparisons (`value.rs`)
+- [ ] Extend `ValueType`: UTF-8 string, UTF-16 string, byte sequence, "all integers" option.
+- [ ] Input parsing for these new types (with tests).
+- [ ] Float comparison with tolerance (rounded to the number of decimals typed).
+- [ ] Comparison types: exact, between two values (inclusive), greater / smaller than, unknown, increased, decreased, increased by N, decreased by N, changed, unchanged.
 
-### Moteur de scan (`scan.rs`)
-- [ ] Structures : `ScanOptions` (type, alignement, régions, plage d'adresses), `ScanResults`, `ScanSession`.
-- [ ] Premier scan : lecture par blocs de 64 Kio avec chevauchement pour les valeurs à cheval sur deux blocs.
-- [ ] Parallélisme par région avec `rayon`.
-- [ ] Ignorer sans planter une région illisible ou disparue.
-- [ ] Alignement par défaut sur la taille du type, option « non aligné ».
-- [ ] Premier scan « valeur inconnue » : **snapshot** des régions, pas d'adresses une à une.
-- [ ] Scans suivants : relire les adresses et filtrer ; création de la liste d'adresses à partir du snapshot.
-- [ ] Historique des scans et `undo`.
-- [ ] Progression et annulation (compteur atomique + drapeau d'annulation).
-- [ ] Au-delà d'un seuil (≈ 50 millions de résultats), stockage dans un fichier temporaire.
-- [ ] Tests avec `MockMemory` : chaque type de scan, valeur à cheval sur deux blocs, région qui disparaît, annulation.
+### Scan engine (`scan.rs`)
+- [ ] Structures: `ScanOptions` (type, alignment, regions, address range), `ScanResults`, `ScanSession`.
+- [ ] First scan: reading in 64 KiB blocks with overlap, for values that straddle two blocks.
+- [ ] Parallelism per region with `rayon`.
+- [ ] Skip an unreadable or vanished region without crashing.
+- [ ] Alignment defaults to the size of the type, with a "not aligned" option.
+- [ ] "Unknown value" first scan: **snapshot** of the regions, not addresses one by one.
+- [ ] Next scans: re-read the addresses and filter; the address list is created from the snapshot.
+- [ ] Scan history and `undo`.
+- [ ] Progress and cancellation (atomic counter + cancel flag).
+- [ ] Above a threshold (≈ 50 million results), store in a temporary file.
+- [ ] Tests with `MockMemory`: every scan type, a value straddling two blocks, a region that vanishes, cancellation.
 
-### Gel et table (`freeze.rs`, `table.rs`)
-- [ ] `freeze.rs` : thread de fond qui réécrit les valeurs gelées (100 ms par défaut, réglable), arrêt propre.
-- [ ] `table.rs` : adresse gardée (description, adresse `module+offset` si possible, type, gelée ou non).
-- [ ] Sauvegarde/chargement JSON avec `serde` + `serde_json`.
-- [ ] Tests d'aller-retour JSON ; résolution `module+offset` avec modules simulés.
+### Freezing and table (`freeze.rs`, `table.rs`)
+- [ ] `freeze.rs`: background thread that rewrites the frozen values (100 ms by default, adjustable), clean stop.
+- [ ] `table.rs`: saved address (description, `module+offset` address when possible, type, frozen or not).
+- [ ] JSON save/load with `serde` + `serde_json`.
+- [ ] JSON round-trip tests; `module+offset` resolution with simulated modules.
 
-### CLI (mode interactif avec `rustyline`)
-- [ ] Commandes `scan`, `next`, `results`, `add`, `set`, `freeze`, `unfreeze`, `list`, `save`, `load`, `undo`, `reset`.
-- [ ] Test automatisé de bout en bout (script de commandes contre `test-target`).
+### CLI (interactive mode with `rustyline`)
+- [ ] Commands `scan`, `next`, `results`, `add`, `set`, `freeze`, `unfreeze`, `list`, `save`, `load`, `undo`, `reset`.
+- [ ] Automated end-to-end test (script of commands against `test-target`).
 
 ### Interface (`crust-gui`)
-- [ ] `views/scanner.rs` : formulaire (valeur, type, type de scan adapté au contexte, options repliables).
-- [ ] Boutons « Premier scan », « Scan suivant », « Nouveau scan », « Annuler » ; barre de progression animée.
-- [ ] Fil d'Ariane cliquable de l'historique (*Exact 100 → A diminué → …*).
-- [ ] `widgets/results_table.rs` : tableau virtualisé (adresse `module+offset`, valeur actuelle, précédente, surlignage des changements).
-- [ ] `views/saved_addresses.rs` : panneau du bas redimensionnable, case « geler » animée, description renommable (`F2`), valeur modifiable par double-clic.
-- [ ] Double-clic ou glisser-déposer d'un résultat vers la liste des adresses gardées.
-- [ ] Sauvegarde/chargement avec les dialogues de fichier natifs.
-- [ ] Raccourcis : `Entrée`, `Ctrl+N`, `Ctrl+Z`, `Espace`, `Suppr`, `F2`.
-- [ ] Scènes de démonstration et captures dans `docs/screens/`.
+- [ ] `views/scanner.rs`: form (value, type, scan type adapted to the context, collapsible options).
+- [ ] "First scan", "Next scan", "New scan", "Cancel" buttons; animated progress bar.
+- [ ] Clickable breadcrumb of the history (*Exact 100 → Decreased → …*).
+- [ ] `widgets/results_table.rs`: virtualized table (`module+offset` address, current value, previous value, highlighting of changes).
+- [ ] `views/saved_addresses.rs`: resizable bottom panel, animated "freeze" checkbox, renamable description (`F2`), value editable by double-click.
+- [ ] Double-click or drag-and-drop of a result to the saved addresses list.
+- [ ] Save/load with the native file dialogs.
+- [ ] Shortcuts: `Enter`, `Ctrl+N`, `Ctrl+Z`, `Space`, `Del`, `F2`.
+- [ ] Demo scenes and screenshots in `docs/screens/`.
 
-## Critère d'acceptation
+## Acceptance criterion
 
-À la souris, sur `test-target`, je retrouve la vie en 2 à 3 scans (valeur exacte puis « a diminué »), je la gèle à 100, je perds des PV et la valeur revient à 100. Même chose avec la vitesse (`f32`) en partant d'un scan « valeur inconnue ». L'interface reste fluide pendant tout le scan.
+With the mouse, on `test-target`, I find the health in 2 to 3 scans (exact value, then "decreased"), I freeze it at 100, I lose HP and the value goes back to 100. Same thing with the speed (`f32`), starting from an "unknown value" scan. The interface stays smooth during the whole scan.
 
-## Notions à apprendre
+## Concepts to learn
 
-- **Scan par blocs** : on lit la mémoire par morceaux de 64 Kio plutôt qu'octet par octet, bien plus rapide.
-- **Chevauchement de blocs** : une valeur peut commencer à la fin d'un bloc et finir dans le suivant.
-- **`rayon`** : crate qui répartit un travail sur tous les cœurs du processeur.
-- **Snapshot** : copie de la mémoire pour comparer plus tard.
-- **Tolérance des flottants** : `1.5` ne se compare pas exactement, on arrondit.
-- **Thread de fond et annulation** : un drapeau atomique que le scan consulte régulièrement.
-- **Table virtualisée** (Rune) : ne dessine que les lignes visibles.
-- **Dialogue de fichier natif** : ouvrir/enregistrer via la fenêtre standard de Windows.
+- **Block scanning**: we read memory in 64 KiB pieces rather than byte by byte, which is much faster.
+- **Block overlap**: a value can start at the end of one block and finish in the next.
+- **`rayon`**: a crate that spreads work over all the CPU cores.
+- **Snapshot**: a copy of memory to compare against later.
+- **Float tolerance**: `1.5` cannot be compared exactly, so we round.
+- **Background thread and cancellation**: an atomic flag that the scan checks regularly.
+- **Virtualized table** (Rune): only draws the visible rows.
+- **Native file dialog**: open/save through the standard Windows window.
 
-## Risques et points d'attention
+## Risks and points of attention
 
-- Mémoire : un scan « inconnu » peut consommer plusieurs Gio ; prévoir un garde-fou et un message clair.
-- Valeurs à cheval sur deux blocs : la source classique de bugs, à tester en priorité.
-- Les flottants (`NaN`, tolérance) demandent des tests dédiés.
-- Le gel écrit en continu : toujours pouvoir l'arrêter proprement (fermeture de l'appli, processus cible fermé).
-- Aucune logique de scan dans `crust-gui`.
-- Un processus qui se ferme pendant un scan doit produire un `Toast`, pas un plantage.
+- Memory: an "unknown" scan can use several GiB; plan a safeguard and a clear message.
+- Values straddling two blocks: the classic source of bugs, to be tested first.
+- Floats (`NaN`, tolerance) need dedicated tests.
+- Freezing writes continuously: it must always be possible to stop it cleanly (app closing, target process closed).
+- No scan logic in `crust-gui`.
+- A process that closes during a scan must produce a `Toast`, not a crash.

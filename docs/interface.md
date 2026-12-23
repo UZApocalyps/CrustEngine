@@ -1,68 +1,67 @@
-# Guide d'interface
+# Interface guide
 
-L'interface est le **cœur du produit** : moderne, fluide, agréable, à l'opposé de l'aspect « années 2000 » de Cheat Engine. Elle est construite avec [Rune](https://github.com/anomalyco/rune) (rendu par la carte graphique) et ses composants `rune-kit`. Ce guide reformule les principes de la section 4 de la [spécification](../SPEC.md).
+The interface is the **heart of the product**: modern, smooth, pleasant, the opposite of the "2000s look" of Cheat Engine. It is built with [Rune](https://github.com/anomalyco/rune) (rendered by the graphics card) and its `rune-kit` components. This guide restates the principles of section 4 of the [specification](../SPEC.md) (in French).
 
-## 1. Disposition
+## 1. Layout
 
 ```
 ┌───────────┬──────────────────────────────────────┐
-│ Barre     │                                      │
-│ latérale  │        Zone principale               │
-│           │        (outil actif)                 │
-│ Processus │                                      │
-│ + outils  ├──────────────────────────────────────┤
-│           │  Panneau du bas : adresses gardées   │
+│ Sidebar   │                                      │
+│           │        Main area                     │
+│ Process   │        (active tool)                 │
+│ + tools   ├──────────────────────────────────────┤
+│           │  Bottom panel: saved addresses       │
 ├───────────┴──────────────────────────────────────┤
-│ Barre d'état                                     │
+│ Status bar                                       │
 └──────────────────────────────────────────────────┘
 ```
 
-- **Barre latérale gauche** : le processus attaché (nom, icône, PID, 32/64 bits) avec un bouton pour en changer, puis la navigation entre outils (Scanner, Adresses, Mémoire, Pointeurs, Désassembleur…). Un outil non développé **n'apparaît pas**.
-- **Zone principale** : l'outil actif. Pour le scanner : formulaire en haut, tableau des résultats au centre.
-- **Panneau du bas, redimensionnable** : la liste des adresses gardées, visible quel que soit l'outil.
-- **Barre d'état** : état de l'attachement, nombre de résultats, durée du dernier scan.
+- **Left sidebar**: the attached process (name, icon, PID, 32/64-bit) with a button to change it, then the navigation between tools (Scanner, Addresses, Memory, Pointers, Disassembler…). A tool that is not built yet **does not appear**.
+- **Main area**: the active tool. For the scanner: form at the top, results table in the middle.
+- **Bottom panel, resizable**: the list of saved addresses, visible whatever the tool.
+- **Status bar**: attach status, number of results, duration of the last scan.
 
 ## 2. Style
 
-- Thème **sombre par défaut**, thème clair disponible, **une seule couleur d'accent**.
-- **Monospace** pour tout ce qui est technique (adresses, valeurs, octets), police normale ailleurs.
-- **Animations courtes et discrètes** (apparition des panneaux, changement de valeur, case « geler ») avec les ressorts (`motion`) de Rune. On respecte le réglage système « réduire les animations ».
-- **Surlignage des changements** : une valeur qui change est brièvement mise en évidence, comme un clignotement doux, pour voir d'un coup d'œil ce qui bouge.
-- **Erreurs en notifications** (`Toast`), en français, claires, avec une action quand c'est possible (« Relancer en administrateur »). Jamais de message technique brut.
-- **États vides soignés** : « Aucun processus attaché — choisissez-en un », « Lancez un premier scan »… Un écran vide ne doit jamais sembler cassé.
+- **Dark theme by default**, light theme available, **a single accent color**.
+- **Monospace** for everything technical (addresses, values, bytes), normal font elsewhere.
+- **Short, discreet animations** (panels appearing, value changing, "freeze" checkbox) using Rune's springs (`motion`). The system setting "reduce animations" is respected.
+- **Highlighting of changes**: a value that changes is briefly highlighted, like a soft blink, so you can see at a glance what is moving.
+- **Errors as notifications** (`Toast`), in French, clear, with an action when possible ("Relancer en administrateur"). Never a raw technical message.
+- **Polished empty states**: "Aucun processus attaché — choisissez-en un", "Lancez un premier scan"… An empty screen must never look broken.
 
-## 3. Réactivité
+## 3. Responsiveness
 
-- **Rien de long ne bloque l'interface** : scan, recherche de pointeurs, énumération des régions tournent dans un thread de fond, avec barre de progression et bouton « Annuler ».
-- **Rafraîchissement ≈ 10 fois par seconde** des valeurs visibles (résultats, adresses gardées) grâce aux valeurs « live » de Rune, sans reconstruire toute la vue.
-- **Tableaux virtualisés** : seules les lignes visibles sont dessinées, même avec des millions de résultats.
+- **Nothing long blocks the interface**: scanning, pointer search and region enumeration run in a background thread, with a progress bar and a "Cancel" button.
+- **Refresh ≈ 10 times per second** of the visible values (results, saved addresses) thanks to Rune's "live" values, without rebuilding the whole view.
+- **Virtualized tables**: only the visible rows are drawn, even with millions of results.
 
-## 4. Clavier
+## 4. Keyboard
 
-Tout est accessible au clavier, avec un **focus visible**.
+Everything is reachable with the keyboard, with a **visible focus**.
 
-| Raccourci | Action |
+| Shortcut | Action |
 |---|---|
-| `Ctrl+O` | Choisir un processus |
-| `Entrée` | Lancer le scan / scan suivant |
-| `Ctrl+N` | Nouveau scan |
-| `Ctrl+Z` | Revenir au scan précédent |
-| `Espace` | Geler / dégeler l'adresse sélectionnée |
-| `Suppr` | Retirer l'adresse |
-| `F2` | Renommer |
+| `Ctrl+O` | Choose a process |
+| `Enter` | Run the scan / next scan |
+| `Ctrl+N` | New scan |
+| `Ctrl+Z` | Go back to the previous scan |
+| `Space` | Freeze / unfreeze the selected address |
+| `Del` | Remove the address |
+| `F2` | Rename |
 
-## 5. Vérification visuelle
+## 5. Visual check
 
-Chaque écran important a une **scène** Rune alimentée par des données de démonstration (via `MockMemory`). Une scène se rend en image PNG **sans ouvrir de fenêtre**, avec les options `--snap` et `--scene` (et `--tree` pour voir l'arbre des composants). Cela permet de vérifier et de relire l'interface rapidement.
+Every important screen has a Rune **scene** fed with demo data (through `MockMemory`). A scene is rendered to a PNG image **without opening a window**, with the `--snap` and `--scene` options (and `--tree` to see the component tree). This makes it quick to check and review the interface.
 
-À la fin de chaque phase qui touche l'interface, on dépose les captures dans `docs/screens/` pour validation.
+At the end of each phase that touches the interface, the screenshots are placed in `docs/screens/` for approval.
 
-## 6. Check-list avant de livrer un écran
+## 6. Checklist before delivering a screen
 
-- [ ] Rendu correct en thème sombre **et** clair.
-- [ ] État vide, état de chargement et état d'erreur conçus.
-- [ ] Aucune opération longue sur le thread de l'interface.
-- [ ] Navigable entièrement au clavier, focus visible.
-- [ ] Animations discrètes, désactivables.
-- [ ] Une scène de démonstration et une capture dans `docs/screens/`.
-- [ ] Aucune logique métier dans la vue (elle est dans `crust-core`).
+- [ ] Renders correctly in dark **and** light theme.
+- [ ] Empty state, loading state and error state are designed.
+- [ ] No long operation on the interface thread.
+- [ ] Fully navigable with the keyboard, visible focus.
+- [ ] Discreet animations, can be turned off.
+- [ ] A demo scene and a screenshot in `docs/screens/`.
+- [ ] No business logic in the view (it lives in `crust-core`).

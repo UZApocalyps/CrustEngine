@@ -1,83 +1,83 @@
-# Palette et identité visuelle
+# Palette and visual identity
 
-CrustEngine : scanner de mémoire moderne pour Windows, écrit en Rust.
-Concept : des **strates** (couches de mémoire / croûte) traversées par une **ligne de scan** cyan qui révèle une grille d'octets. Ambiance sombre, technique, rapide.
+CrustEngine: a modern memory scanner for Windows, written in Rust.
+Concept: **strata** (layers of memory / crust) crossed by a cyan **scan line** that reveals a grid of bytes. Dark, technical, fast mood.
 
-## Couleurs de marque
+## Brand colors
 
-| Rôle | Hex | Usage |
+| Role | Hex | Use |
 |---|---|---|
-| Accent (menthe électrique) | `#36f1cd` | Scan, focus, liens, éléments actifs |
-| Accent profond | `#0fb5a8` | Bas de dégradé, survol, état pressé |
-| Accent secondaire (cuivre) | `#b06a42` | Touche rare et discrète (rappel Rust), jamais en CTA |
-| Cuivre profond | `#7a4528` | Bas de dégradé du cuivre |
+| Accent (electric mint) | `#36f1cd` | Scan, focus, links, active elements |
+| Deep accent | `#0fb5a8` | Bottom of gradients, hover, pressed state |
+| Secondary accent (copper) | `#b06a42` | Rare and discreet touch (a nod to Rust), never on a CTA |
+| Deep copper | `#7a4528` | Bottom of the copper gradient |
 
-## Thème sombre (par défaut)
+## Dark theme (default)
 
-| Rôle | Hex |
+| Role | Hex |
 |---|---|
-| Fond (page) | `#0b0b0d` (dégradé de marque `#1c1c1f` vers `#050506`) |
-| Surface (panneaux) | `#141417` |
-| Surface élevée (cartes, menus) | `#1c1c1f` |
-| Bordure | `#2a2a30` |
-| Bordure forte / liseré haut | `#3c3c43` |
-| Texte | `#f2f2f4` |
-| Texte atténué | `#9a9aa5` |
-| Texte désactivé | `#5f5f69` |
-| Accent | `#36f1cd` (texte sur accent : `#04120f`) |
-| Accent secondaire | `#c8794a` |
-| Succès | `#3ddc97` |
-| Avertissement | `#f5b84a` |
-| Erreur | `#ff5d6c` |
-| Sélection | `#36f1cd` à 18 % d'opacité |
+| Background (page) | `#0b0b0d` (brand gradient `#1c1c1f` to `#050506`) |
+| Surface (panels) | `#141417` |
+| Raised surface (cards, menus) | `#1c1c1f` |
+| Border | `#2a2a30` |
+| Strong border / top edge line | `#3c3c43` |
+| Text | `#f2f2f4` |
+| Muted text | `#9a9aa5` |
+| Disabled text | `#5f5f69` |
+| Accent | `#36f1cd` (text on accent: `#04120f`) |
+| Secondary accent | `#c8794a` |
+| Success | `#3ddc97` |
+| Warning | `#f5b84a` |
+| Error | `#ff5d6c` |
+| Selection | `#36f1cd` at 18% opacity |
 
-## Thème clair
+## Light theme
 
-| Rôle | Hex |
+| Role | Hex |
 |---|---|
-| Fond (page) | `#f6f7f8` |
-| Surface (panneaux) | `#ffffff` |
-| Surface élevée | `#eceef0` |
-| Bordure | `#d8dbe0` |
-| Bordure forte | `#b8bdc6` |
-| Texte | `#16161a` |
-| Texte atténué | `#5b5f6a` |
-| Texte désactivé | `#9a9ea8` |
-| Accent | `#0a8f85` (contraste suffisant sur blanc ; texte sur accent : `#ffffff`) |
-| Accent secondaire | `#a85f36` |
-| Succès | `#14804a` |
-| Avertissement | `#a86400` |
-| Erreur | `#c8283a` |
-| Sélection | `#0a8f85` à 14 % d'opacité |
+| Background (page) | `#f6f7f8` |
+| Surface (panels) | `#ffffff` |
+| Raised surface | `#eceef0` |
+| Border | `#d8dbe0` |
+| Strong border | `#b8bdc6` |
+| Text | `#16161a` |
+| Muted text | `#5b5f6a` |
+| Disabled text | `#9a9ea8` |
+| Accent | `#0a8f85` (enough contrast on white; text on accent: `#ffffff`) |
+| Secondary accent | `#a85f36` |
+| Success | `#14804a` |
+| Warning | `#a86400` |
+| Error | `#c8283a` |
+| Selection | `#0a8f85` at 14% opacity |
 
-## Dégradés et effets
+## Gradients and effects
 
-- Fond de marque : vertical `#1c1c1f` vers `#050506`.
-- Accent : vertical `#36f1cd` vers `#0fb5a8`.
-- Halo : radial `#36f1cd` à 16-35 % vers 0 %, jamais plus d'un halo par écran.
-- Liseré lumineux : 1-2 px sur le bord haut, blanc à 35 % vers 0 % (ou cyan en dégradé horizontal).
-- Rayons : 8 px (contrôles), 14 px (cartes), 24 px et plus (grands panneaux).
+- Brand background: vertical `#1c1c1f` to `#050506`.
+- Accent: vertical `#36f1cd` to `#0fb5a8`.
+- Glow: radial `#36f1cd` at 16-35% to 0%, never more than one glow per screen.
+- Light edge line: 1-2 px on the top edge, white at 35% to 0% (or cyan as a horizontal gradient).
+- Corner radii: 8 px (controls), 14 px (cards), 24 px and more (large panels).
 
-## Typographies
+## Typography
 
-- Interface et logotype : `'Inter', 'Segoe UI', system-ui, sans-serif`.
-- Nom : « Crust » en gras (800), « Engine » en poids normal (400) et couleur atténuée. Casse mixte, jamais en minuscules ni en capitales.
-- Valeurs mémoire, adresses, hexadécimal : `'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace`, chiffres tabulaires.
-- Échelle indicative : 12 / 13 / 14 (base) / 16 / 20 / 28 px.
+- Interface and logotype: `'Inter', 'Segoe UI', system-ui, sans-serif`.
+- Name: "Crust" in bold (800), "Engine" in normal weight (400) and muted color. Mixed case, never all lowercase or all capitals.
+- Memory values, addresses, hexadecimal: `'JetBrains Mono', 'Cascadia Mono', 'Consolas', monospace`, tabular digits.
+- Indicative scale: 12 / 13 / 14 (base) / 16 / 20 / 28 px.
 
-## Fichiers
+## Files
 
-- `logo.svg` : pictogramme 512x512 avec fond propre (icône d'application).
-- `logo-mono.svg` : une couleur (`currentColor`), pour très petites tailles, impression, tampon.
-- `logo-wordmark.svg` : pictogramme + nom, pour fond sombre.
-- `banner.svg` (1280x320) et `social-preview.svg` (1280x640) : README et aperçu GitHub.
-- `preview/` : rendus PNG de contrôle.
+- `logo.svg`: 512x512 pictogram with its own background (app icon).
+- `logo-mono.svg`: one color (`currentColor`), for very small sizes, print, stamp.
+- `logo-wordmark.svg`: pictogram + name, for dark backgrounds.
+- `banner.svg` (1280x320) and `social-preview.svg` (1280x640): README and GitHub preview.
+- `preview/`: PNG check renders.
 
-## Règles d'usage du logo
+## Logo usage rules
 
-- **Marge de protection** : au moins 1/8 de la largeur du pictogramme sur chaque côté.
-- **Tailles minimales** : pictogramme 16 px (utiliser `logo-mono.svg` sous 24 px si le fond est clair ou chargé) ; logo horizontal 120 px de large.
-- Le logo coloré se place sur fond sombre ou neutre. Sur fond clair, utiliser le pictogramme (il porte son propre fond) ou la version mono.
-- Le nom seul s'écrit toujours « CrustEngine ».
+- **Clear space**: at least 1/8 of the pictogram width on each side.
+- **Minimum sizes**: pictogram 16 px (use `logo-mono.svg` below 24 px if the background is light or busy); horizontal logo 120 px wide.
+- The colored logo goes on a dark or neutral background. On a light background, use the pictogram (it carries its own background) or the mono version.
+- The name alone is always written "CrustEngine".
 
-**À éviter** : déformer ou faire pivoter le logo ; changer la couleur d'accent ; ajouter des ombres ou contours ; remplacer la ligne de scan par un autre symbole ; utiliser le cuivre comme couleur dominante ; placer le logo sur un fond cyan ou orange saturé ; écrire le nom en minuscules ou en deux mots.
+**Avoid**: distorting or rotating the logo; changing the accent color; adding shadows or outlines; replacing the scan line with another symbol; using copper as the dominant color; placing the logo on a saturated cyan or orange background; writing the name in lowercase or as two words.

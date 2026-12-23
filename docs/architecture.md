@@ -1,48 +1,48 @@
 # Architecture
 
-## Vue d'ensemble
+## Overview
 
-CrustEngine est un **workspace Cargo** : plusieurs petits projets (crates) qui partagent le même dépôt.
+CrustEngine is a **Cargo workspace**: several small projects (crates) that share the same repository.
 
-| Crate | Rôle | État |
+| Crate | Role | Status |
 |---|---|---|
-| `crust-core` | Bibliothèque : **toute** la logique (processus, régions, valeurs, scan…). Ne dépend jamais de Rune. | Phase 1 faite |
-| `crust-cli` | Outil en ligne de commande `crust`, pour déboguer, tester et automatiser. | Phase 1 faite (`ps`, `modules`, `regions`, `read`, `write`) |
-| `test-target` | Petit programme cible pour les tests manuels. | Fait |
-| `crust-gui` | Application principale, interface Rune. C'est le produit. | Phase 2 |
+| `crust-core` | Library: **all** the logic (processes, regions, values, scanning…). Never depends on Rune. | Phase 1 done |
+| `crust-cli` | Command-line tool `crust`, for debugging, testing and automation. | Phase 1 done (`ps`, `modules`, `regions`, `read`, `write`) |
+| `test-target` | Small target program for manual tests. | Done |
+| `crust-gui` | Main application, Rune interface. This is the product. | Phase 2 |
 
-## Schéma
+## Diagram
 
 ```mermaid
 flowchart TD
-    GUI["crust-gui (Rune)<br/>vues, widgets, thème"] --> CORE
-    CLI["crust-cli<br/>commande crust"] --> CORE
-    subgraph CORE["crust-core (bibliothèque)"]
-        PROC["process.rs<br/>processus, modules"]
-        REG["region.rs<br/>régions, filtres"]
-        VAL["value.rs<br/>types, saisie, octets"]
-        PLAT["platform/mod.rs<br/>trait ProcessMemory"]
-        WIN["platform/windows.rs<br/>unsafe + API Windows"]
+    GUI["crust-gui (Rune)<br/>views, widgets, theme"] --> CORE
+    CLI["crust-cli<br/>crust command"] --> CORE
+    subgraph CORE["crust-core (library)"]
+        PROC["process.rs<br/>processes, modules"]
+        REG["region.rs<br/>regions, filters"]
+        VAL["value.rs<br/>types, input, bytes"]
+        PLAT["platform/mod.rs<br/>ProcessMemory trait"]
+        WIN["platform/windows.rs<br/>unsafe + Windows API"]
         PROC --> PLAT
         REG --> PLAT
         VAL --> PROC
         PLAT --> WIN
     end
     WIN --> OS[("Windows<br/>kernel32 / psapi")]
-    OS --> TARGET["Processus cible<br/>(ex. test-target)"]
+    OS --> TARGET["Target process<br/>(e.g. test-target)"]
 ```
 
-Version texte :
+Text version:
 
 ```
 crust-gui ─┐
-           ├─> crust-core ─> platform::windows ─> API Windows ─> processus cible
-crust-cli ─┘     (logique)      (seul unsafe)
+           ├─> crust-core ─> platform::windows ─> Windows API ─> target process
+crust-cli ─┘     (logic)      (only unsafe)
 ```
 
-## Le trait `ProcessMemory`
+## The `ProcessMemory` trait
 
-Toute la logique passe par ce trait (défini dans `crust-core/src/platform/mod.rs`) :
+All the logic goes through this trait (defined in `crust-core/src/platform/mod.rs`):
 
 ```rust
 pub trait ProcessMemory: Send + Sync {
@@ -52,61 +52,61 @@ pub trait ProcessMemory: Send + Sync {
 }
 ```
 
-Pourquoi ? Parce que la logique (scan, pointeurs…) ne sait pas si elle parle à un vrai processus ou à une **fausse mémoire en RAM**. Cela permet :
+Why? Because the logic (scanning, pointers…) does not know whether it is talking to a real process or to a **fake memory held in RAM**. This makes it possible to:
 
-- de **tester** sans Windows ni processus réel (`MockMemory`, utilisée dans les tests) ;
-- d'afficher des **scènes de démonstration** dans l'interface sans processus attaché ;
-- de remplacer l'implémentation Windows plus tard si besoin.
+- **test** without Windows or a real process (`MockMemory`, used in the tests);
+- show **demo scenes** in the interface without an attached process;
+- replace the Windows implementation later if needed.
 
-`Send + Sync` signifie que l'objet peut être partagé entre threads, indispensable pour scanner en parallèle et geler des valeurs en fond.
+`Send + Sync` means the object can be shared between threads, which is essential to scan in parallel and to freeze values in the background.
 
-## Séparation logique / interface
+## Separation of logic and interface
 
-- `crust-core` ignore tout de l'interface. Il ne dépend pas de Rune.
-- `crust-gui` ne fait qu'**appeler** `crust-core` et afficher le résultat : aucune logique de scan dans les vues.
-- `crust-cli` est un second « client » de la même bibliothèque ; il prouve que la logique est utilisable sans interface.
+- `crust-core` knows nothing about the interface. It does not depend on Rune.
+- `crust-gui` only **calls** `crust-core` and displays the result: no scan logic in the views.
+- `crust-cli` is a second "client" of the same library; it proves that the logic can be used without an interface.
 
-Avantage : on peut tester le cœur sans fenêtre, et changer d'interface sans réécrire la logique.
+Benefit: we can test the core without a window, and change the interface without rewriting the logic.
 
-## La règle `unsafe`
+## The `unsafe` rule
 
-Rust garantit la sûreté de la mémoire, sauf dans les blocs `unsafe`. Appeler l'API Windows (`ReadProcessMemory`, `VirtualQueryEx`…) en demande obligatoirement.
+Rust guarantees memory safety, except inside `unsafe` blocks. Calling the Windows API (`ReadProcessMemory`, `VirtualQueryEx`…) requires them.
 
-Règle du projet : **`unsafe` uniquement dans `crates/crust-core/src/platform/windows.rs`.** Chaque bloc a un commentaire `// SAFETY:` qui explique pourquoi il est correct. Tout le reste du code est du Rust sûr.
+Project rule: **`unsafe` only in `crates/crust-core/src/platform/windows.rs`.** Every block has a `// SAFETY:` comment explaining why it is correct. All the rest of the code is safe Rust.
 
-(Exception notable : `test-target` utilise `read_volatile` pour forcer la relecture en mémoire ; c'est un programme de test, pas la bibliothèque.)
+(Notable exception: `test-target` uses `read_volatile` to force a re-read from memory; it is a test program, not the library.)
 
-## Flux de données
+## Data flow
 
-Exemple : « lire la vie du programme cible ».
+Example: "read the health of the target program".
 
-1. L'utilisateur donne un PID (ou un nom) et une adresse, via la CLI (puis via l'interface en phase 2).
-2. `process.rs` ouvre le processus (`open_by_pid` / `open_by_name`) et obtient un `Process` qui possède le **handle** ; il est fermé automatiquement à la fin (`Drop`).
-3. `value.rs` analyse la saisie (`parse_address`, `ValueType::parse`).
-4. `read_value` demande à `ProcessMemory::read` de lire `ValueType::size()` octets.
-5. `platform/windows.rs` appelle `ReadProcessMemory`.
-6. `Value::from_bytes` transforme les octets en valeur typée, affichée à l'écran.
+1. The user gives a PID (or a name) and an address, through the CLI (and through the interface from phase 2).
+2. `process.rs` opens the process (`open_by_pid` / `open_by_name`) and gets a `Process` that owns the **handle**; it is closed automatically at the end (`Drop`).
+3. `value.rs` parses the input (`parse_address`, `ValueType::parse`).
+4. `read_value` asks `ProcessMemory::read` to read `ValueType::size()` bytes.
+5. `platform/windows.rs` calls `ReadProcessMemory`.
+6. `Value::from_bytes` turns the bytes into a typed value, shown on screen.
 
-Pour l'écriture, le chemin est le même en sens inverse (`Value::to_bytes` puis `ProcessMemory::write`).
+For writing, the path is the same in reverse (`Value::to_bytes` then `ProcessMemory::write`).
 
-À partir de la phase 3, les opérations longues (scan, recherche de pointeurs) tourneront dans des **threads de fond** et enverront leur progression à l'interface par messages ; l'interface ne bloque jamais.
+From phase 3, long operations (scanning, pointer search) will run in **background threads** and send their progress to the interface through messages; the interface never blocks.
 
-## Gestion des erreurs
+## Error handling
 
-- `crust-core` : `thiserror` (type `Error`, `Result` dans `error.rs`).
-- Binaires (`crust-cli`, `crust-gui`) : `anyhow`, avec du contexte lisible en français.
-- Pas de `unwrap()` hors des tests.
+- `crust-core`: `thiserror` (type `Error`, `Result` in `error.rs`).
+- Binaries (`crust-cli`, `crust-gui`): `anyhow`, with readable context in French.
+- No `unwrap()` outside of tests.
 
-## Modules de `crust-core`
+## Modules of `crust-core`
 
-| Module | Contenu | Phase |
+| Module | Content | Phase |
 |---|---|---|
-| `platform/mod.rs` | Trait `ProcessMemory`, `MemoryRegion`, `Protection` | 1 |
-| `platform/windows.rs` | Implémentation Windows (processus, modules, lecture/écriture) | 1 |
-| `process.rs` | Liste des processus, ouverture, modules, `read_value` / `write_value` | 1 |
-| `region.rs` | `RegionFilter` et `filter_regions` | 1 |
+| `platform/mod.rs` | `ProcessMemory` trait, `MemoryRegion`, `Protection` | 1 |
+| `platform/windows.rs` | Windows implementation (processes, modules, read/write) | 1 |
+| `process.rs` | Process list, opening, modules, `read_value` / `write_value` | 1 |
+| `region.rs` | `RegionFilter` and `filter_regions` | 1 |
 | `value.rs` | `ValueType`, `Value`, `parse_address` | 1 |
-| `error.rs` | Type `Error` | 1 |
-| `scan.rs`, `freeze.rs`, `table.rs` | Scanner, gel, sauvegarde | 3 |
-| `pointer.rs` | Chaînes de pointeurs | 5 |
-| `aob.rs` | Motifs d'octets | 6 |
+| `error.rs` | `Error` type | 1 |
+| `scan.rs`, `freeze.rs`, `table.rs` | Scanner, freezing, saving | 3 |
+| `pointer.rs` | Pointer chains | 5 |
+| `aob.rs` | Byte patterns | 6 |

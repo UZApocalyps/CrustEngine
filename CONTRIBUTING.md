@@ -1,10 +1,10 @@
-# Contribuer à CrustEngine
+# Contributing to CrustEngine
 
-Projet d'apprentissage : la clarté prime sur la cérémonie. Merci de respecter ces quelques règles.
+This is a learning project: clarity matters more than ceremony. Please follow these few rules.
 
-## Avant de proposer un changement
+## Before proposing a change
 
-Lancez ces trois commandes ; elles doivent toutes passer :
+Run these three commands; they must all pass:
 
 ```powershell
 cargo fmt --all -- --check
@@ -12,27 +12,27 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test
 ```
 
-## Conventions de code
+## Code conventions
 
-- **Format** : `cargo fmt` (réglages par défaut).
-- **Clippy** : zéro avertissement (`-D warnings`).
-- **Tests** : toute logique qui ne dépend pas de Windows (comparaisons, filtres, analyse des saisies) a des tests unitaires, en s'appuyant sur `MockMemory` quand il faut une mémoire.
-- **Pas d'`unwrap()` ni d'`expect()`** hors des tests. Utiliser `?` et des erreurs claires.
-- **Erreurs** : `thiserror` dans `crust-core`, `anyhow` dans les binaires.
-- **`unsafe`** : uniquement dans `crates/crust-core/src/platform/windows.rs`. Chaque bloc porte un commentaire `// SAFETY:` qui explique pourquoi il est correct.
-- **Séparation** : `crust-core` ne dépend jamais de Rune ; l'interface ne contient aucune logique de scan.
-- **Langue** : code (noms) au choix cohérent avec l'existant ; commentaires, messages d'erreur et documentation en français.
+- **Format**: `cargo fmt` (default settings).
+- **Clippy**: zero warnings (`-D warnings`).
+- **Tests**: any logic that does not depend on Windows (comparisons, filters, input parsing) has unit tests, using `MockMemory` when some memory is needed.
+- **No `unwrap()` or `expect()`** outside of tests. Use `?` and clear errors.
+- **Errors**: `thiserror` in `crust-core`, `anyhow` in the binaries.
+- **`unsafe`**: only in `crates/crust-core/src/platform/windows.rs`. Every block has a `// SAFETY:` comment explaining why it is correct.
+- **Separation**: `crust-core` never depends on Rune; the interface contains no scan logic.
+- **Language**: documentation (README, `docs/`) is in **English**. Code comments, error messages and UI text are in French for now (the UI targets a French-speaking user first). Identifiers: your choice, as long as they are consistent with what exists.
 
 ## Commits
 
-- Messages **en français**, à l'impératif ou au présent, courts et précis (ex. « Ajoute la commande `regions` à la CLI »).
-- **Ne jamais signer un commit au nom d'une IA** (pas de `Co-Authored-By` d'un assistant, pas de mention de génération automatique).
-- Un commit = un changement cohérent.
+- Messages **in French**, in the imperative or present tense, short and precise (e.g. "Ajoute la commande `regions` à la CLI").
+- **Never sign a commit in the name of an AI** (no `Co-Authored-By` of an assistant, no mention of automatic generation).
+- One commit = one coherent change.
 
 ## Phases
 
-On travaille phase par phase. On ne commence pas la suivante sans validation de la précédente (voir [la feuille de route](docs/README.md)).
+We work phase by phase. We do not start the next one before the previous one is approved (see [the roadmap](docs/README.md)).
 
-## Périmètre
+## Scope
 
-Les propositions hors périmètre (contournement d'anti-triche, réseau/multijoueur, injection de DLL) seront refusées. Voir la section « Hors périmètre » de [SPEC.md](SPEC.md).
+Proposals that are out of scope (anti-cheat bypass, network/multiplayer, DLL injection) will be refused. See the "Hors périmètre" (out of scope) section of [SPEC.md](SPEC.md).

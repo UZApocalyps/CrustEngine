@@ -47,6 +47,6 @@
 
 </g>
   <text x="470" y="300" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="100" letter-spacing="-2"><tspan font-weight="800" fill="#f2f2f4">Crust</tspan><tspan font-weight="400" fill="#9a9aa5">Engine</tspan></text>
-  <text x="470" y="370" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="27" fill="#9a9aa5">Scanner de mémoire moderne pour Windows, écrit en Rust</text>
+  <text x="470" y="370" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="27" fill="#9a9aa5">A modern memory scanner for Windows, written in Rust</text>
   <rect x="474" y="398" width="64" height="4" rx="2" fill="#36f1cd"/>
 </svg>

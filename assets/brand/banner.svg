@@ -19,7 +19,7 @@
   </defs>
   <rect width="1280" height="320" fill="url(#bn-page)"/>
   <ellipse cx="240.0" cy="159.6" rx="576.0" ry="288.0" fill="url(#bn-gl)"/>
-  <g mask="url(#bn-mask)" opacity=".35" transform="translate(720 70)" font-family="'Consolas', 'Courier New', monospace" font-size="22" letter-spacing="4" fill="#36f1cd"><text x="0" y="0">4D 5A 90 00 03 00 00 00 04 00 FF FF B8 00 00 00 40 00 1F BA</text><text x="0" y="34">00 40 00 00 00 00 00 00 0E 1F BA 0E 00 B4 09 CD 21 B8 01 4C</text><text x="0" y="68">09 CD 21 B8 01 4C CD 21 54 68 69 73 20 70 72 6F 67 72 61 6D</text><text x="0" y="102">72 6F 67 72 61 6D 20 63 61 6E 6E 6F 74 20 62 65 20 72 75 6E</text><text x="0" y="136">69 6E 20 44 4F 53 20 6D 6F 64 65 2E 0D 0D 0A 24 00 00 00 00</text></g>
+  <g mask="url(#bn-mask)" opacity=".35" transform="translate(1130 70)" font-family="'Consolas', 'Courier New', monospace" font-size="22" letter-spacing="4" fill="#36f1cd"><text x="0" y="0">4D 5A 90 00 03 00 00 00 04 00 FF FF B8 00 00 00 40 00 1F BA</text><text x="0" y="34">00 40 00 00 00 00 00 00 0E 1F BA 0E 00 B4 09 CD 21 B8 01 4C</text><text x="0" y="68">09 CD 21 B8 01 4C CD 21 54 68 69 73 20 70 72 6F 67 72 61 6D</text><text x="0" y="102">72 6F 67 72 61 6D 20 63 61 6E 6E 6F 74 20 62 65 20 72 75 6E</text><text x="0" y="136">69 6E 20 44 4F 53 20 6D 6F 64 65 2E 0D 0D 0A 24 00 00 00 00</text></g>
   <rect width="1280" height="2" fill="url(#bn-top)"/>
   <g transform="translate(48 6) scale(0.6)">
   <g>
@@ -47,6 +47,6 @@
 
 </g>
   <text x="400" y="160" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="84" letter-spacing="-2"><tspan font-weight="800" fill="#f2f2f4">Crust</tspan><tspan font-weight="400" fill="#9a9aa5">Engine</tspan></text>
-  <text x="400" y="212" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="28" fill="#9a9aa5">Scanner de mémoire moderne pour Windows, écrit en Rust</text>
+  <text x="400" y="212" font-family="'Inter', 'Segoe UI', system-ui, sans-serif" font-size="28" fill="#9a9aa5">A modern memory scanner for Windows, written in Rust</text>
   <rect x="404" y="240" width="64" height="4" rx="2" fill="#36f1cd"/>
 </svg>
