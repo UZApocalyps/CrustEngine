@@ -28,7 +28,7 @@ It is the equivalent of Cheat Engine, but with a modern, smooth and pleasant int
 
 For anyone who wants to **learn**: Rust, the Windows APIs, how program memory works, reverse engineering and interface design. The tool is meant for modifying **single-player games** or **your own programs**.
 
-### Out of scope
+### Out of scope (For the moment)
 
 These things will **not** be done:
 
