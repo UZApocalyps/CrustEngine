@@ -1,6 +1,10 @@
 //! Gel de valeurs : un thread de fond réécrit périodiquement les valeurs gelées.
+//!
+//! Une valeur gelée est soit à une adresse fixe, soit au bout d'une chaîne de pointeurs : dans
+//! ce cas l'adresse est résolue de nouveau à chaque tour (l'objet peut changer de place).
 
 use crate::platform::ProcessMemory;
+use crate::pointer::BoundPointer;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -8,8 +12,24 @@ use std::time::Duration;
 
 pub const DEFAULT_INTERVAL: Duration = Duration::from_millis(100);
 
+/// Où réécrire une valeur gelée.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FreezeTarget {
+    Address(usize),
+    Pointer(BoundPointer),
+}
+
+impl FreezeTarget {
+    fn address(&self, mem: &dyn ProcessMemory) -> crate::Result<usize> {
+        match self {
+            FreezeTarget::Address(a) => Ok(*a),
+            FreezeTarget::Pointer(p) => p.address(mem),
+        }
+    }
+}
+
 struct State {
-    frozen: BTreeMap<usize, Vec<u8>>,
+    frozen: BTreeMap<FreezeTarget, Vec<u8>>,
     interval: Duration,
     stop: bool,
     write_errors: u64,
@@ -59,13 +79,26 @@ impl FreezeManager {
     /// Gèle `bytes` à `address` (remplace une valeur déjà gelée à cette adresse).
     /// La valeur est écrite immédiatement au prochain tour du thread.
     pub fn freeze(&self, address: usize, bytes: Vec<u8>) {
-        lock(&self.shared).frozen.insert(address, bytes);
+        self.freeze_at(FreezeTarget::Address(address), bytes);
+    }
+
+    /// Gèle une adresse fixe ou un pointeur (résolu à chaque tour).
+    pub fn freeze_at(&self, target: FreezeTarget, bytes: Vec<u8>) {
+        lock(&self.shared).frozen.insert(target, bytes);
         self.shared.wake.notify_all();
     }
 
     /// Dégèle ; renvoie vrai si l'adresse était gelée.
     pub fn unfreeze(&self, address: usize) -> bool {
-        lock(&self.shared).frozen.remove(&address).is_some()
+        self.unfreeze_at(&FreezeTarget::Address(address))
+    }
+
+    pub fn unfreeze_at(&self, target: &FreezeTarget) -> bool {
+        lock(&self.shared).frozen.remove(target).is_some()
+    }
+
+    pub fn is_frozen_at(&self, target: &FreezeTarget) -> bool {
+        lock(&self.shared).frozen.contains_key(target)
     }
 
     pub fn clear(&self) {
@@ -73,12 +106,15 @@ impl FreezeManager {
     }
 
     pub fn is_frozen(&self, address: usize) -> bool {
-        lock(&self.shared).frozen.contains_key(&address)
+        self.is_frozen_at(&FreezeTarget::Address(address))
     }
 
     /// Valeur gelée à cette adresse.
     pub fn frozen_value(&self, address: usize) -> Option<Vec<u8>> {
-        lock(&self.shared).frozen.get(&address).cloned()
+        lock(&self.shared)
+            .frozen
+            .get(&FreezeTarget::Address(address))
+            .cloned()
     }
 
     pub fn frozen_count(&self) -> usize {
@@ -106,16 +142,22 @@ impl FreezeManager {
 
 fn run(shared: Arc<Shared>, mem: Arc<dyn ProcessMemory>) {
     loop {
-        let snapshot: Vec<(usize, Vec<u8>)> = {
+        let snapshot: Vec<(FreezeTarget, Vec<u8>)> = {
             let st = lock(&shared);
             if st.stop {
                 return;
             }
-            st.frozen.iter().map(|(a, v)| (*a, v.clone())).collect()
+            st.frozen
+                .iter()
+                .map(|(a, v)| (a.clone(), v.clone()))
+                .collect()
         };
         let mut errors = Vec::new();
-        for (addr, bytes) in &snapshot {
-            if let Err(e) = mem.write(*addr, bytes) {
+        for (target, bytes) in &snapshot {
+            let res = target
+                .address(mem.as_ref())
+                .and_then(|addr| mem.write(addr, bytes));
+            if let Err(e) = res {
                 errors.push(e.to_string());
             }
         }
@@ -221,6 +263,28 @@ mod tests {
         fm.freeze(0x9000, vec![1, 2, 3, 4]); // adresse non mappée
         assert!(wait_until(|| fm.write_errors() > 0));
         assert!(fm.last_error().is_some());
+    }
+
+    #[test]
+    fn frozen_pointer_follows_the_object() {
+        use crate::pointer::PointerPath;
+        let (mem, fm) = setup();
+        // [0x1000] -> objet ; la vie est à objet + 0x10.
+        mem.poke(0x1000, &0x1080u64.to_le_bytes()).unwrap();
+        let p = PointerPath::parse("0x1000 -> +0x10").unwrap();
+        let target = FreezeTarget::Pointer(p.bind(&[], 8).unwrap());
+        fm.freeze_at(target.clone(), 100i32.to_le_bytes().to_vec());
+        assert!(fm.is_frozen_at(&target));
+        let at = |a| i32::from_le_bytes(mem.peek(a, 4).unwrap().try_into().unwrap());
+        assert!(wait_until(|| at(0x1090) == 100));
+        // L'objet est déplacé : le gel écrit à la nouvelle adresse.
+        mem.poke(0x1000, &0x10C0u64.to_le_bytes()).unwrap();
+        assert!(wait_until(|| at(0x10D0) == 100));
+        // Pointeur nul : erreur comptée, pas de panique.
+        mem.poke(0x1000, &0u64.to_le_bytes()).unwrap();
+        assert!(wait_until(|| fm.write_errors() > 0));
+        assert!(fm.unfreeze_at(&target));
+        assert!(!fm.is_frozen_at(&target));
     }
 
     #[test]

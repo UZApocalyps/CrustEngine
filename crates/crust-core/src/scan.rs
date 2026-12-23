@@ -84,12 +84,12 @@ impl ScanControl {
         self.cancel.store(false, AtomicOrdering::Relaxed);
     }
 
-    fn begin(&self, total: u64) {
+    pub(crate) fn begin(&self, total: u64) {
         self.done.store(0, AtomicOrdering::Relaxed);
         self.total.store(total, AtomicOrdering::Relaxed);
     }
 
-    fn add_done(&self, n: u64) {
+    pub(crate) fn add_done(&self, n: u64) {
         self.done.fetch_add(n, AtomicOrdering::Relaxed);
     }
 }

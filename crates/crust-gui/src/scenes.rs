@@ -286,6 +286,7 @@ fn saved_addresses(s: &mut App) {
             size: 4,
             frozen: false,
             frozen_value: None,
+            pointer: None,
         }),
         s.keep_entry(TableEntry::numeric(
             "Copie de la vie (pile)",

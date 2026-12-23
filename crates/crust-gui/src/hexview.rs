@@ -584,6 +584,7 @@ impl App {
                     size,
                     frozen: false,
                     frozen_value: None,
+                    pointer: None,
                 }
             }
         };
