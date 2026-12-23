@@ -3,6 +3,7 @@
 pub mod editable_value;
 pub mod icons;
 pub mod logo;
+pub mod results_table;
 
 use crate::theme::{hue_of, type_, Theme};
 use rune::{col, el, icon, oklch, row, text, Align, Color, El, Icon};

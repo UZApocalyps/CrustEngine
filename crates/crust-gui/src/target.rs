@@ -22,6 +22,27 @@ pub trait Attached: Send + Sync {
 
 pub type Target = Arc<dyn Attached>;
 
+/// La mémoire d'un processus attaché, sous la forme attendue par le scanner et le gel de
+/// `crust-core` (`Arc<dyn ProcessMemory>`) : un simple relais vers `Attached::memory`.
+pub struct TargetMemory(pub Target);
+
+impl ProcessMemory for TargetMemory {
+    fn regions(&self) -> Result<Vec<MemoryRegion>> {
+        self.0.memory().regions()
+    }
+    fn read(&self, address: usize, buf: &mut [u8]) -> Result<usize> {
+        self.0.memory().read(address, buf)
+    }
+    fn write(&self, address: usize, data: &[u8]) -> Result<()> {
+        self.0.memory().write(address, data)
+    }
+}
+
+/// `Arc<dyn ProcessMemory>` partageable entre threads pour un processus attaché.
+pub fn shared_memory(target: &Target) -> Arc<dyn ProcessMemory> {
+    Arc::new(TargetMemory(target.clone()))
+}
+
 /// D'où viennent les processus : Windows, ou les données factices de démonstration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {

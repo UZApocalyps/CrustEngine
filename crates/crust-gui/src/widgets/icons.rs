@@ -64,3 +64,38 @@ pub static PEN: Icon = icon(
     "crust-pen",
     r#"<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.75l2.75 2.75L6 12.75 2.5 13.5l.75-3.5Z"/><path d="M9 4.25l2.75 2.75"/></g>"#,
 );
+
+pub static SCANNER: Icon = icon(
+    "crust-scanner",
+    r#"<g fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.6 3.6"/><path d="M5.2 7h3.6M7 5.2v3.6"/></g>"#,
+);
+
+pub static SNOWFLAKE: Icon = icon(
+    "crust-snowflake",
+    r#"<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.75v12.5M2.6 4.9l10.8 6.2M2.6 11.1l10.8-6.2"/><path d="M6.4 2.9L8 4.3l1.6-1.4M6.4 13.1L8 11.7l1.6 1.4M2.9 7l2 .7-.5 2M13.1 7l-2 .7.5 2"/></g>"#,
+);
+
+pub static UNDO: Icon = icon(
+    "crust-undo",
+    r#"<g fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4L2.75 6.75 5.5 9.5"/><path d="M3 6.75h6.25a3.75 3.75 0 0 1 0 7.5H7.5"/></g>"#,
+);
+
+pub static SAVE: Icon = icon(
+    "crust-save",
+    r#"<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.25v7.5M5 7l3 3 3-3"/><path d="M2.75 10.5v1.75a1.5 1.5 0 0 0 1.5 1.5h7.5a1.5 1.5 0 0 0 1.5-1.5V10.5"/></g>"#,
+);
+
+pub static OPEN: Icon = icon(
+    "crust-open",
+    r#"<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M1.75 4.25a1.5 1.5 0 0 1 1.5-1.5h2.8l1.5 1.6h5.2a1.5 1.5 0 0 1 1.5 1.5v6.4a1.5 1.5 0 0 1-1.5 1.5h-9.5a1.5 1.5 0 0 1-1.5-1.5Z"/></g>"#,
+);
+
+pub static PLAY: Icon = icon(
+    "crust-play",
+    r#"<path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.4-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" fill="currentColor"/>"#,
+);
+
+pub static FILTER: Icon = icon(
+    "crust-filter",
+    r#"<g fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3"/></g>"#,
+);

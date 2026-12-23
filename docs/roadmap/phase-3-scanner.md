@@ -1,6 +1,6 @@
 # Phase 3 — Scanner
 
-**Status:** 🚧 Engine done (`crust-core`); CLI REPL deferred (low priority); interface to do.
+**Status:** ✅ Implemented (awaiting approval): engine (`crust-core`) and interface (`crust-gui`). The CLI REPL is deferred (low priority). Screenshots below and in [`docs/screens/`](../screens/).
 
 ## Goal
 
@@ -38,15 +38,47 @@ The core of the tool: find a value through several successive scans, keep addres
 - [x] Real end-to-end run against `test-target`: `cargo run -p crust-core --example scan_demo -- <pid>` (exact 100 → decreased → freeze; f32 unknown → increased). The interactive REPL (`rustyline`) is *deferred (low priority)*.
 
 ### Interface (`crust-gui`)
-- [ ] `views/scanner.rs`: form (value, type, scan type adapted to the context, collapsible options).
-- [ ] "First scan", "Next scan", "New scan", "Cancel" buttons; animated progress bar.
-- [ ] Clickable breadcrumb of the history (*Exact 100 → Decreased → …*).
-- [ ] `widgets/results_table.rs`: virtualized table (`module+offset` address, current value, previous value, highlighting of changes).
-- [ ] `views/saved_addresses.rs`: resizable bottom panel, animated "freeze" checkbox, renamable description (`F2`), value editable by double-click.
-- [ ] Double-click or drag-and-drop of a result to the saved addresses list.
-- [ ] Save/load with the native file dialogs.
-- [ ] Shortcuts: `Enter`, `Ctrl+N`, `Ctrl+Z`, `Space`, `Del`, `F2`.
-- [ ] Demo scenes and screenshots in `docs/screens/`.
+- [x] `views/scanner.rs`: form (value, or two values for "between"; type; comparison adapted to the context — first scan or next scan; collapsible options: alignment, float tolerance, region filters, address range).
+- [x] "First scan", "Next scan", "New scan", "Cancel" buttons; the scan runs in a background thread with `ScanControl`; animated progress bar bound to a live value (`live_w_frac`), so the view is not rebuilt while scanning.
+- [x] Clickable breadcrumb of the history (*Exacte 100 → A diminué → …*), plus an undo button.
+- [x] `widgets/results_table.rs`: virtualized table; results read on demand with `ScanResults::page` (cached 128-row pages); `module+offset` address when possible; current value refreshed ~10×/s for the bound (visible) rows only, with a soft flash when it changes; previous value; total count and "snapshot" state for the unknown value.
+- [x] `views/saved_addresses.rs`: resizable bottom panel, animated "freeze" switch (`FreezeManager`), renamable description (`F2` or double-click), live value editable by double-click, adjustable freeze interval.
+- [x] Double-click, `Enter` or the "Garder" button adds a result to the saved addresses. *(Drag-and-drop not done.)*
+- [x] Save/load with the native file dialogs (`Tx::save_file` / `Tx::open_file`, feature `native-file-dialog`); load warnings shown in a `Toast`.
+- [x] Shortcuts: `Enter`, `Ctrl+N`, `Ctrl+Z`, `Space`, `Del`, `F2`, `Esc` (cancel a scan or an edit); `Ctrl+1…4` for the tools (Scanner first).
+- [x] Demo scenes and screenshots in `docs/screens/`.
+- [x] Headless runtime tests: first scan → next scan → keep → edit → freeze → unfreeze/remove; cancel; undo / breadcrumb / new scan; invalid input; save/load through the (resolved) file dialogs.
+- [x] Real run against `test-target`, fully scripted: `bash scripts/essai-reel-gui.sh` (see below).
+
+### Engine fix found by the interface
+- [x] A next scan grouped nearby addresses into one read window; when that window crossed two regions the read stopped early and valid addresses were dropped. They are now re-read one by one (test `next_scan_window_across_two_regions`).
+
+## Screenshots
+
+| | |
+|---|---|
+| Empty scanner — [`scanner.png`](../screens/scanner.png) | Options open, "between" mode — [`scanner-options.png`](../screens/scanner-options.png) |
+| Scan in progress — [`scanner-progres.png`](../screens/scanner-progres.png) | Results — [`scanner-resultats.png`](../screens/scanner-resultats.png) |
+| History of several scans — [`scanner-historique.png`](../screens/scanner-historique.png) | Saved addresses with freezing — [`adresses-gardees.png`](../screens/adresses-gardees.png) |
+| Light theme — [`scanner-resultats-clair.png`](../screens/scanner-resultats-clair.png) | Light theme — [`adresses-gardees-clair.png`](../screens/adresses-gardees-clair.png) |
+| Real run on `test-target` — [`essai-reel.png`](../screens/essai-reel.png) | |
+
+![Saved addresses](../screens/adresses-gardees.png)
+
+## How to run
+
+```sh
+cargo run -p crust-gui                       # real processes
+cargo run -p crust-gui -- --demo             # fake processes (the demo memory can be scanned)
+cargo run -p crust-gui -- --scene scanner-historique --snap out.png
+```
+
+Real run (Windows, Git Bash): `cargo build -p crust-gui -p test-target && bash scripts/essai-reel-gui.sh`.
+The script starts `test-target` with its standard input fed by `sleep`/`echo` (`1`, `1`, `p`, `q`) and
+replays a Rune script in real time (`--script … --realtime --snap`) without a window: attach, exact
+`i32` scan of 100, (test-target loses 7 HP), next scan "A diminué", double-click the row whose address
+was printed by `p`, set it back to 100, freeze it, rename it, (test-target loses 7 HP again), and `p`
+must print 100. It prints `RÉUSSI` and leaves the final capture in `target/essai-reel/final.png`.
 
 ## Acceptance criterion
 

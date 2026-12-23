@@ -78,8 +78,7 @@ pub fn screen(s: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> Screen {
                 }
             }
         })
-        .build(k, layer)
-        .key("type-select");
+        .build(k, layer);
 
     let watching = m.watching.is_some();
     let read = Button::new("Lire")

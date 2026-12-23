@@ -44,8 +44,8 @@ The project moves forward **phase by phase**. We only go to the next phase after
 | Phase | Content | Status | Documentation |
 |---|---|---|---|
 | 1 | Process access (library + CLI) | ✅ Done, waiting for approval | [phase 1](docs/roadmap/phase-1-process-access.md) |
-| 2 | UI foundations (Rune) | ⏳ To do | [phase 2](docs/roadmap/phase-2-ui-foundations.md) |
-| 3 | Scanner | ⏳ To do | [phase 3](docs/roadmap/phase-3-scanner.md) |
+| 2 | UI foundations (Rune) | ✅ Done | [phase 2](docs/roadmap/phase-2-ui-foundations.md) |
+| 3 | Scanner | ✅ Done, waiting for approval | [phase 3](docs/roadmap/phase-3-scanner.md) |
 | 4 | Memory viewer | ⏳ To do | [phase 4](docs/roadmap/phase-4-memory-viewer.md) |
 | 5 | Pointers | ⏳ To do | [phase 5](docs/roadmap/phase-5-pointers.md) |
 | 6 | Advanced tools (AOB, disassembler, debugging, patching) | ⏳ To do | [phase 6](docs/roadmap/phase-6-advanced-tools.md) |
@@ -119,7 +119,7 @@ CrustEngine/
     ├── crust-core/     # library: all the logic, no dependency on Rune
     ├── crust-cli/      # command-line tool `crust`
     ├── test-target/    # target program for manual tests
-    └── crust-gui/      # (coming, phase 2) Rune interface
+    └── crust-gui/      # Rune interface (scanner, saved addresses, modules, regions…)
 ```
 
 ## Development

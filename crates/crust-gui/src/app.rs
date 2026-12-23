@@ -3,12 +3,15 @@
 //! Principe (Rune) : la vue est une fonction pure de cet état. L'état ne change qu'en réponse à
 //! un événement (clic, touche) ou à un message d'une tâche de fond, reçu dans `poll`.
 
+use crate::saved::Saved;
+use crate::scanner::Scanner;
 use crate::target::{Source, Target};
 use crate::theme::ThemeChoice;
 use crate::watch::{self, LiveSlots, Watch};
 use crust_core::platform::{MemoryRegion, RegionKind};
 use crust_core::process::{Arch, ModuleInfo, ProcessInfo};
 use crust_core::region::{filter_regions, RegionFilter};
+use crust_core::scan::ScanSession;
 use crust_core::value::{parse_address, Value, ValueType};
 use crust_core::Error;
 use rune::{TextEdit, Tx, Waker};
@@ -21,16 +24,18 @@ use std::time::Duration;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Nav {
     #[default]
+    Scanner,
     Modules,
     Regions,
     Memory,
 }
 
 impl Nav {
-    pub const ALL: [Nav; 3] = [Nav::Modules, Nav::Regions, Nav::Memory];
+    pub const ALL: [Nav; 4] = [Nav::Scanner, Nav::Modules, Nav::Regions, Nav::Memory];
 
     pub fn label(self) -> &'static str {
         match self {
+            Nav::Scanner => "Scanner",
             Nav::Modules => "Modules",
             Nav::Regions => "Régions",
             Nav::Memory => "Lire / écrire",
@@ -39,6 +44,7 @@ impl Nav {
 
     pub fn key(self) -> &'static str {
         match self {
+            Nav::Scanner => "nav-scanner",
             Nav::Modules => "nav-modules",
             Nav::Regions => "nav-regions",
             Nav::Memory => "nav-memory",
@@ -89,6 +95,14 @@ pub enum Msg {
     Regions {
         generation: u64,
         result: Result<Vec<MemoryRegion>, String>,
+    },
+    /// Un scan est fini (ou annulé) : la session revient du thread.
+    ScanDone {
+        generation: u64,
+        session: Box<ScanSession>,
+        result: crust_core::Result<()>,
+        elapsed: Duration,
+        label: String,
     },
 }
 
@@ -241,6 +255,8 @@ pub struct App {
     pub modules: Modules,
     pub regions: Regions,
     pub memory: MemoryRw,
+    pub scanner: Scanner,
+    pub saved: Saved,
     pub notices: Vec<Notice>,
     pub next_notice: u64,
     /// Message court de la barre d'état.
@@ -283,6 +299,8 @@ impl App {
             modules: Modules::default(),
             regions: Regions::default(),
             memory: MemoryRw::default(),
+            scanner: Scanner::default(),
+            saved: Saved::default(),
             notices: Vec::new(),
             next_notice: 1,
             status: "Prêt".into(),
@@ -402,6 +420,18 @@ impl App {
                     }
                 }
             }
+            Msg::ScanDone {
+                generation,
+                session,
+                result,
+                elapsed,
+                label,
+            } => {
+                if generation != self.generation {
+                    return;
+                }
+                self.scan_done(tx, *session, result, elapsed, label);
+            }
         }
     }
 
@@ -462,6 +492,8 @@ impl App {
         self.status = format!("Attaché à {} (PID {})", target.name(), target.pid());
         let title = format!("Attaché à {}", target.name());
         self.target = Some(target);
+        self.scanner_attach();
+        self.saved_attach();
         self.notify(tx, NoticeKind::Success, &title, None);
         self.load_modules();
         self.load_regions();
@@ -485,6 +517,8 @@ impl App {
             filter: self.regions.filter.clone(),
             ..Regions::default()
         };
+        self.scanner_attach();
+        self.saved_attach();
         self.status = format!("Détaché de {}", old.name());
     }
 
@@ -517,7 +551,7 @@ impl App {
         match self.nav {
             Nav::Modules => self.load_modules(),
             Nav::Regions => self.load_regions(),
-            Nav::Memory => {}
+            Nav::Scanner | Nav::Memory => {}
         }
     }
 
@@ -962,6 +996,7 @@ mod tests {
     #[test]
     fn nav_labels_are_french() {
         assert_eq!(Nav::Regions.label(), "Régions");
-        assert_eq!(Nav::ALL.len(), 3);
+        assert_eq!(Nav::ALL.len(), 4);
+        assert_eq!(Nav::ALL[0], Nav::Scanner);
     }
 }

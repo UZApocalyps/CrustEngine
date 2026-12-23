@@ -4,6 +4,8 @@ pub mod memory_rw;
 pub mod modules;
 pub mod process_picker;
 pub mod regions;
+pub mod saved_addresses;
+pub mod scanner;
 pub mod shell;
 
 use rune::El;

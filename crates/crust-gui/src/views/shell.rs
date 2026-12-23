@@ -1,11 +1,13 @@
 //! Disposition générale : barre latérale, zone principale, panneau du bas (adresses gardées),
 //! barre d'état, notifications et raccourcis clavier.
 
-use crate::app::{relaunch_as_admin, App, Nav, NoticeKind};
+use crate::app::{relaunch_as_admin, thousands, App, Nav, NoticeKind};
+use crate::scanner::human_duration;
 use crate::theme::{layout, motion, radius, space, type_, Theme};
-use crate::views::{memory_rw, modules, process_picker, regions, Screen};
+use crate::views::{memory_rw, modules, process_picker, regions, saved_addresses, scanner, Screen};
 use crate::widgets::{self, icons, keycap, logo};
-use rune::{col, el, icon, row, text, Cursor, Cx, El, Key, KeyEvent, Phase, Transition, Tx};
+use crust_core::scan::ScanStage;
+use rune::{col, el, icon, row, text, Cx, El, Key, KeyEvent, Transition, Tx};
 use rune_kit::{
     glyphs, Button, ButtonVariant, ControlSize, Kit, SegmentedControl, Toast, ToastRegion,
 };
@@ -22,7 +24,7 @@ pub fn view(s: &App, _cx: &mut Cx<App>) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .child(main_area(s, &t, &k, &mut layer))
-        .child(bottom_panel(s, &t));
+        .child(saved_addresses::panel(s, &t, &k, &mut layer));
 
     let body = row()
         .key("body")
@@ -37,7 +39,7 @@ pub fn view(s: &App, _cx: &mut Cx<App>) -> El {
         .w_full()
         .h_full()
         .fill(t.page)
-        .on_key_preview(on_key)
+        .on_key_preview(on_key_preview)
         .child(body)
         .child(status_bar(s, &t));
 
@@ -48,20 +50,57 @@ pub fn view(s: &App, _cx: &mut Cx<App>) -> El {
     rune_kit::root(root, layer)
 }
 
-/// Raccourcis globaux. Renvoie `true` si la touche est consommée.
-pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+/// Raccourcis globaux, vus avant l'élément qui a le focus. Renvoie `true` si consommée.
+pub fn on_key_preview(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
     match &ev.key {
         Key::Command('o') => {
             s.open_picker(tx);
             true
         }
-        Key::Command(c @ ('1' | '2' | '3')) if !s.picker.open => {
+        Key::Command(c @ ('1' | '2' | '3' | '4')) if !s.picker.open => {
             let i = (*c as usize) - ('1' as usize);
             s.nav = Nav::ALL[i];
             true
         }
+        Key::Command('n') if !s.picker.open && s.target.is_some() => {
+            s.nav = Nav::Scanner;
+            s.new_scan();
+            true
+        }
         Key::Function(5) if !s.picker.open => {
             s.refresh_current();
+            true
+        }
+        _ => false,
+    }
+}
+
+/// Touches que rien n'a consommées (pas de champ de saisie qui les veut).
+pub fn on_key(s: &mut App, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if on_key_preview(s, ev, tx) {
+        return true;
+    }
+    if s.picker.open {
+        return false;
+    }
+    if saved_addresses::on_key(s, ev, tx) {
+        return true;
+    }
+    match &ev.key {
+        Key::Command('z') if s.target.is_some() => {
+            s.undo_scan();
+            true
+        }
+        Key::Enter if s.nav == Nav::Scanner && s.target.is_some() => {
+            s.start_scan(tx);
+            true
+        }
+        Key::Escape if s.scanner.is_running() => {
+            s.cancel_scan();
+            true
+        }
+        Key::Escape if s.saved.editing.is_some() => {
+            s.cancel_edit();
             true
         }
         _ => false,
@@ -131,7 +170,7 @@ fn sidebar(s: &App, t: &Theme, k: &Kit) -> El {
                         .pt(6.0)
                         .items_center()
                         .justify_between()
-                        .child(text("v0.1 · phase 2").font(type_::caption()).color(t.faint))
+                        .child(text("v0.1 · phase 3").font(type_::caption()).color(t.faint))
                         .child(text(source_label(s)).font(type_::caption()).color(t.faint)),
                 ),
         )
@@ -246,9 +285,19 @@ fn process_card(s: &App, t: &Theme, k: &Kit) -> El {
 
 fn nav_icon(n: Nav) -> &'static rune::Icon {
     match n {
+        Nav::Scanner => &icons::SCANNER,
         Nav::Modules => &icons::MODULES,
         Nav::Regions => &icons::REGIONS,
         Nav::Memory => &icons::MEMORY,
+    }
+}
+
+/// « 1 284 », « 12 k », « 3,4 M » pour la pastille de la barre latérale.
+fn compact_count(n: u64) -> String {
+    match n {
+        0..=9_999 => thousands(n as usize),
+        10_000..=999_999 => format!("{} k", n / 1000),
+        _ => format!("{:.1} M", n as f64 / 1e6).replace('.', ","),
     }
 }
 
@@ -256,6 +305,11 @@ fn nav_row(s: &App, t: &Theme, n: Nav) -> El {
     let active = s.nav == n;
     let count = match n {
         _ if s.target.is_none() => None,
+        Nav::Scanner if s.scanner.is_running() => Some("●".into()),
+        Nav::Scanner => match s.scanner.stage {
+            ScanStage::Results { count } => Some(compact_count(count)),
+            _ => None,
+        },
         Nav::Modules if !s.modules.all.is_empty() => Some(s.modules.all.len().to_string()),
         Nav::Regions if !s.regions.all.is_empty() => Some(s.regions.shown.len().to_string()),
         Nav::Memory if s.memory.watching.is_some() => Some("●".into()),
@@ -318,6 +372,7 @@ fn nav_row(s: &App, t: &Theme, n: Nav) -> El {
 fn main_area(s: &App, t: &Theme, k: &Kit, layer: &mut Vec<El>) -> El {
     let screen = match (&s.target, s.nav) {
         (None, _) => no_process(t, k),
+        (Some(_), Nav::Scanner) => scanner::screen(s, t, k, layer),
         (Some(_), Nav::Modules) => modules::screen(s, t, k),
         (Some(_), Nav::Regions) => regions::screen(s, t, k),
         (Some(_), Nav::Memory) => memory_rw::screen(s, t, k, layer),
@@ -396,84 +451,6 @@ fn no_process(t: &Theme, k: &Kit) -> Screen {
     }
 }
 
-// ---- panneau du bas : adresses gardées ----------------------------------------------------
-
-fn bottom_panel(s: &App, t: &Theme) -> El {
-    let grip = el()
-        .key("bottom-grip")
-        .w_full()
-        .h(7.0)
-        .absolute(0.0, -3.0)
-        .cursor(Cursor::ResizeRow)
-        .role("separator")
-        .label("Redimensionner le panneau des adresses gardées")
-        .on_drag(|s: &mut App, d: &mut rune::Drag, _tx: &mut Tx| {
-            if d.phase == Phase::Down {
-                d.data = s.bottom_h;
-            }
-            s.bottom_h = (d.data - d.dy).clamp(layout::BOTTOM_MIN, layout::BOTTOM_MAX);
-        })
-        .justify_center()
-        .items_center()
-        .child(el().w(36.0).h(3.0).radius(1.5).fill(t.border_strong));
-    let head = row()
-        .w_full()
-        .h(40.0)
-        .px(space::XL)
-        .gap(8.0)
-        .items_center()
-        .child(icon(&icons::PIN, 15.0).color(t.muted))
-        .child(
-            text("Adresses gardées")
-                .font(type_::emphasis())
-                .color(t.text),
-        )
-        .child(widgets::tag("0", t.muted, true))
-        .child(el().grow(1.0))
-        .child(
-            text("Arrive en phase 3 avec le scanner")
-                .font(type_::caption())
-                .color(t.faint),
-        );
-    let empty = row()
-        .key("saved-empty")
-        .grow(1.0)
-        .min_h(0.0)
-        .w_full()
-        .center()
-        .gap(14.0)
-        .child(
-            row()
-                .size(40.0, 40.0)
-                .radius(12.0)
-                .center()
-                .border(1.0, t.border_strong)
-                .child(icon(&icons::PIN, 18.0).color(t.faint)),
-        )
-        .child(
-            col()
-                .gap(2.0)
-                .child(text("Aucune adresse gardée").font(type_::body_medium()).color(t.text))
-                .child(
-                    text("Les valeurs que vous voudrez suivre, geler ou renommer s'afficheront ici, quel que soit l'outil ouvert.")
-                        .font(type_::caption())
-                        .color(t.muted)
-                        .wrap()
-                        .max_w(460.0),
-                ),
-        );
-    col()
-        .key("bottom-panel")
-        .w_full()
-        .h(s.bottom_h)
-        .fill(t.surface)
-        .border_sides([1.0, 0.0, 0.0, 0.0], t.border)
-        .child(grip)
-        .child(head)
-        .child(el().w_full().h(1.0).fill(t.border))
-        .child(empty)
-}
-
 // ---- barre d'état -------------------------------------------------------------------------
 
 fn status_bar(s: &App, t: &Theme) -> El {
@@ -502,6 +479,33 @@ fn status_bar(s: &App, t: &Theme) -> El {
                 .pl(2.0),
         )
     };
+    let mut scan_info = Vec::new();
+    if s.target.is_some() {
+        if let ScanStage::Results { count } = s.scanner.stage {
+            scan_info.push(
+                text(crate::scanner::results_label(count))
+                    .font(type_::mono(11.5))
+                    .color(t.muted),
+            );
+        }
+        if let Some(last) = &s.scanner.last {
+            scan_info.push(
+                row()
+                    .gap(5.0)
+                    .items_center()
+                    .help(format!("Dernier scan : {}", last.label))
+                    .child(icon(&rune_kit::glyphs::CLOCK, 11.0).color(t.faint))
+                    .child(
+                        text(human_duration(last.elapsed))
+                            .font(type_::mono(11.5))
+                            .color(t.muted),
+                    ),
+            );
+        }
+        if !scan_info.is_empty() {
+            scan_info.push(sep());
+        }
+    }
     row()
         .key("status-bar")
         .w_full()
@@ -527,8 +531,9 @@ fn status_bar(s: &App, t: &Theme) -> El {
                 .min_w(0.0)
                 .truncate(),
         )
+        .children(scan_info)
         .child(hint(&["Ctrl", "O"], "Processus"))
-        .child(hint(&["Ctrl", "1-3"], "Outils"))
+        .child(hint(&["Ctrl", "1-4"], "Outils"))
         .child(hint(&["F5"], "Rafraîchir"))
 }
 

@@ -20,6 +20,10 @@ pub const HEALTH_ADDR: usize = 0x0000_01F4_A3C0_2A40;
 pub const SPEED_ADDR: usize = 0x0000_01F4_A3C0_2A60;
 /// Adresse de l'« or » (`i64`, 5000).
 pub const GOLD_ADDR: usize = 0x0000_01F4_A3C0_2A80;
+/// Adresse du « nom » (`"Hero"`, UTF-8).
+pub const NAME_ADDR: usize = 0x0000_01F4_A3C0_2AA0;
+/// Copie de la vie sur la pile (un deuxième candidat, comme dans un vrai programme).
+pub const HEALTH_COPY_ADDR: usize = 0x0000_00A1_B5EF_C2A8;
 
 const PAGE_RO: u32 = 0x02;
 const PAGE_RW: u32 = 0x04;
@@ -368,10 +372,14 @@ impl DemoMemory {
             (HEALTH_ADDR, Value::I32(100)),
             (SPEED_ADDR, Value::F32(1.5)),
             (GOLD_ADDR, Value::I64(5000)),
+            (HEALTH_COPY_ADDR, Value::I32(100)),
         ] {
             for (i, b) in value.to_bytes().into_iter().enumerate() {
                 w.insert(addr + i, b);
             }
+        }
+        for (i, b) in b"Hero".iter().enumerate() {
+            w.insert(NAME_ADDR + i, *b);
         }
         drop(w);
         m
