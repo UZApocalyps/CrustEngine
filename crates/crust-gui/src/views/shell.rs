@@ -41,7 +41,8 @@ pub fn view(s: &App, _cx: &mut Cx<App>) -> El {
         .fill(t.page)
         .on_key_preview(on_key_preview)
         .child(body)
-        .child(status_bar(s, &t));
+        .child(status_bar(s, &t))
+        .child(crate::widgets::paint_keep_guard());
 
     process_picker::dialog(s, &t, &k, &mut layer);
     if !s.notices.is_empty() {

@@ -80,6 +80,28 @@ mod tests {
         rt.frame(1.0 / 60.0);
     }
 
+    /// Régression : changer d'écran avec des adresses gardées faisait paniquer Rune en debug
+    /// (`clean span own mismatch`, voir `widgets::paint_keep_guard`) à la fin de la transition.
+    #[test]
+    fn switching_screens_with_saved_addresses_keeps_painting() {
+        let scene = scenes::SCENES
+            .iter()
+            .find(|(n, _)| *n == "adresses-gardees")
+            .map(|(_, f)| *f)
+            .unwrap_or_else(|| panic!("scène adresses-gardees"));
+        for c in ['2', '3', '1', '4'] {
+            let mut rt = runtime(scene);
+            rt.key(KeyEvent {
+                key: Key::Command(c),
+                mods: Mods::default(),
+            });
+            for _ in 0..60 {
+                rt.frame(1.0 / 60.0);
+            }
+            assert!(rt.find("saved-table").is_some(), "écran {c}");
+        }
+    }
+
     #[test]
     fn every_scene_renders() {
         for (name, scene) in scenes::SCENES {

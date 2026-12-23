@@ -96,6 +96,29 @@ pub fn tag(text_s: impl Into<String>, fg: Color, mono: bool) -> El {
         .child(text(text_s.into()).font(font).color(fg))
 }
 
+/// Contournement d'un bogue du cache de peinture de Rune (rev `080b627`).
+///
+/// Le chemin rapide « clean span » de `keep_begin` (images sans reconstruction de la vue, par
+/// exemple quand une valeur live change) s'arrête aux listes virtuelles en parcourant
+/// `virtual_list_nodes` comme si elle était triée par emplacement. Elle est en fait dans l'ordre
+/// de l'arbre : quand un écran est remplacé, son tableau reçoit un emplacement plus grand que
+/// celui du tableau des adresses gardées, placé après lui dans l'arbre. Le tableau des adresses
+/// gardées tombe alors dans un « clean span » et l'assertion de débogage
+/// `clean span own mismatch` fait paniquer l'appli (en release : une liste virtuelle
+/// pourrait garder une peinture périmée).
+///
+/// Un élément `screen_box` vide désactive ce chemin rapide (`any_screen_box`) : Rune repasse
+/// alors par le parcours complet, toujours correct (quelques centaines de nœuds, coût
+/// négligeable). Invisible, sans taille, hors mise en page et hors accessibilité ; à retirer
+/// quand Rune triera ces arrêts.
+pub fn paint_keep_guard() -> El {
+    el().key("paint-keep-guard")
+        .absolute(0.0, 0.0)
+        .size(0.0, 0.0)
+        .screen_box(true)
+        .a11y_hidden()
+}
+
 /// Raccourci clavier affiché en touches (« Ctrl » « O »).
 pub fn keycap(t: &Theme, label: &str) -> El {
     row()
